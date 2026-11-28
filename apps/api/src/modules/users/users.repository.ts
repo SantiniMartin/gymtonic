@@ -166,6 +166,60 @@ export class UserRepository {
   }
 
   /**
+   * Cambia el rol del usuario en una transacción:
+   * - si dejaba de ser entrenador, sus alumnos quedan sin entrenador asignado;
+   * - se crea el perfil del rol nuevo si no lo tenía (los perfiles viejos no se borran,
+   *   porque conservan historial: cuotas, progreso, rutinas, nómina);
+   * - se registra en la auditoría el rol anterior, el nuevo y los alumnos desasignados.
+   * Si ya tenía ese rol, no escribe nada. Devuelve null si no existe o fue eliminado.
+   */
+  updateRole(id: string, role: Role, actorId: string): Promise<User | null> {
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.user.findFirst({ where: { id, deletedAt: null } });
+      if (!current) return null;
+      if (current.role === role) return current;
+
+      let studentsUnassigned = 0;
+      if (current.role === Role.TRAINER) {
+        const result = await tx.memberProfile.updateMany({
+          where: { trainerId: id },
+          data: { trainerId: null },
+        });
+        studentsUnassigned = result.count;
+      }
+
+      if (role === Role.MEMBER) {
+        await tx.memberProfile.upsert({
+          where: { userId: id },
+          update: {},
+          create: { userId: id },
+        });
+      }
+      if (role === Role.TRAINER) {
+        await tx.trainerProfile.upsert({
+          where: { userId: id },
+          update: {},
+          create: { userId: id },
+        });
+      }
+
+      const user = await tx.user.update({ where: { id }, data: { role } });
+
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'USER_ROLE_CHANGED',
+          entity: 'User',
+          entityId: id,
+          diff: { role: { from: current.role, to: role }, studentsUnassigned },
+        },
+      });
+
+      return user;
+    });
+  }
+
+  /**
    * Elimina al usuario con soft delete (deletedAt). Si era entrenador, sus alumnos quedan
    * sin entrenador asignado. Todo en una transacción junto con el registro de auditoría.
    * Devuelve null si el usuario no existe o ya estaba eliminado.
@@ -186,8 +240,8 @@ export class UserRepository {
         data: {
           actorId,
           action: 'USER_DELETED',
-          entity: 'User',
           entityId: id,
+          entity: 'User',
           diff: {
             email: current.email,
             role: current.role,

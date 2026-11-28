@@ -1,4 +1,4 @@
-import { UserStatus } from '@prisma/client';
+import { Role, UserStatus } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
 import { hashPassword } from '../../lib/password.js';
@@ -6,6 +6,7 @@ import {
   CreateUserDto,
   ListUsersQueryDto,
   UpdateUserDto,
+  UpdateUserRoleDto,
   UpdateUserStatusDto,
   UserResponseDto,
 } from './users.dto.js';
@@ -91,6 +92,18 @@ export class UserService {
     }
 
     const user = await userRepository.updateStatus(id, dto.status, actorId);
+    if (!user) throw HttpError.notFound('Usuario no encontrado');
+
+    return UserResponseDto.fromEntity(user);
+  }
+
+  async updateRole(id: string, dto: UpdateUserRoleDto, actorId: string): Promise<UserResponseDto> {
+    // Quien llega acá es ADMIN, así que cambiarse el rol a otro distinto sería quitárselo.
+    if (id === actorId && dto.role !== Role.ADMIN) {
+      throw HttpError.forbidden('No podés quitarte tu propio rol de administrador');
+    }
+
+    const user = await userRepository.updateRole(id, dto.role, actorId);
     if (!user) throw HttpError.notFound('Usuario no encontrado');
 
     return UserResponseDto.fromEntity(user);

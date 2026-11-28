@@ -147,6 +147,19 @@ export class UpdateUserStatusDto {
   }
 }
 
+/** PATCH /api/admin/users/:id/role */
+export class UpdateUserRoleDto {
+  constructor(public readonly role: Role) {}
+
+  static fromBody(body: any): UpdateUserRoleDto {
+    const roles = Object.values(Role);
+    if (!isOneOf(body?.role, roles)) {
+      throw HttpError.validation([`role: debe ser uno de ${roles.join(', ')}`]);
+    }
+    return new UpdateUserRoleDto(body.role);
+  }
+}
+
 // ── Salida ──
 
 /** Nunca incluye passwordHash ni deletedAt. */

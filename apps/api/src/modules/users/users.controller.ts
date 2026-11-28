@@ -3,6 +3,7 @@ import {
   CreateUserDto,
   ListUsersQueryDto,
   UpdateUserDto,
+  UpdateUserRoleDto,
   UpdateUserStatusDto,
   UserIdParamsDto,
 } from './users.dto.js';
@@ -38,6 +39,13 @@ export class UserController {
     const { id } = UserIdParamsDto.fromParams(req.params);
     const dto = UpdateUserStatusDto.fromBody(req.body);
     const user = await userService.updateStatus(id, dto, req.user!.id);
+    res.json(user);
+  };
+
+  updateRole = async (req: Request, res: Response) => {
+    const { id } = UserIdParamsDto.fromParams(req.params);
+    const dto = UpdateUserRoleDto.fromBody(req.body);
+    const user = await userService.updateRole(id, dto, req.user!.id);
     res.json(user);
   };
 
