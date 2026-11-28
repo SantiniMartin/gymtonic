@@ -134,6 +134,19 @@ export class UpdateUserDto {
   }
 }
 
+/** PATCH /api/admin/users/:id/status */
+export class UpdateUserStatusDto {
+  constructor(public readonly status: UserStatus) {}
+
+  static fromBody(body: any): UpdateUserStatusDto {
+    const statuses = Object.values(UserStatus);
+    if (!isOneOf(body?.status, statuses)) {
+      throw HttpError.validation([`status: debe ser uno de ${statuses.join(', ')}`]);
+    }
+    return new UpdateUserStatusDto(body.status);
+  }
+}
+
 // ── Salida ──
 
 /** Nunca incluye passwordHash ni deletedAt. */

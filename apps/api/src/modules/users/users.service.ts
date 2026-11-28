@@ -1,7 +1,14 @@
+import { UserStatus } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
 import { hashPassword } from '../../lib/password.js';
-import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UserResponseDto } from './users.dto.js';
+import {
+  CreateUserDto,
+  ListUsersQueryDto,
+  UpdateUserDto,
+  UpdateUserStatusDto,
+  UserResponseDto,
+} from './users.dto.js';
 import { userRepository } from './users.repository.js';
 
 export class UserService {
@@ -68,6 +75,22 @@ export class UserService {
       },
       actorId,
     );
+    if (!user) throw HttpError.notFound('Usuario no encontrado');
+
+    return UserResponseDto.fromEntity(user);
+  }
+
+  async updateStatus(
+    id: string,
+    dto: UpdateUserStatusDto,
+    actorId: string,
+  ): Promise<UserResponseDto> {
+    // Un admin no puede desactivar su propia cuenta: podría quedarse sin acceso.
+    if (id === actorId && dto.status === UserStatus.INACTIVE) {
+      throw HttpError.forbidden('No podés desactivar tu propia cuenta');
+    }
+
+    const user = await userRepository.updateStatus(id, dto.status, actorId);
     if (!user) throw HttpError.notFound('Usuario no encontrado');
 
     return UserResponseDto.fromEntity(user);

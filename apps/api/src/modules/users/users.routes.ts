@@ -12,3 +12,4 @@ usersRouter.get('/', userController.list);
 usersRouter.get('/:id', userController.getById);
 usersRouter.post('/', userController.create);
 usersRouter.put('/:id', userController.update);
+usersRouter.patch('/:id/status', userController.updateStatus);

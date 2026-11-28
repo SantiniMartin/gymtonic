@@ -137,6 +137,33 @@ export class UserRepository {
       return user;
     });
   }
+
+  /**
+   * Cambia el estado (ACTIVE / INACTIVE) y registra el cambio en la auditoría,
+   * en una transacción. Si ya tenía ese estado, no escribe nada.
+   * Devuelve null si el usuario no existe o fue eliminado.
+   */
+  updateStatus(id: string, status: UserStatus, actorId: string): Promise<User | null> {
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.user.findFirst({ where: { id, deletedAt: null } });
+      if (!current) return null;
+      if (current.status === status) return current;
+
+      const user = await tx.user.update({ where: { id }, data: { status } });
+
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'USER_STATUS_CHANGED',
+          entity: 'User',
+          entityId: id,
+          diff: { status: { from: current.status, to: status } },
+        },
+      });
+
+      return user;
+    });
+  }
 }
 
 export const userRepository = new UserRepository();

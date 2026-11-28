@@ -1,5 +1,11 @@
 import type { Request, Response } from 'express';
-import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UserIdParamsDto } from './users.dto.js';
+import {
+  CreateUserDto,
+  ListUsersQueryDto,
+  UpdateUserDto,
+  UpdateUserStatusDto,
+  UserIdParamsDto,
+} from './users.dto.js';
 import { userService } from './users.service.js';
 
 export class UserController {
@@ -25,6 +31,13 @@ export class UserController {
     const { id } = UserIdParamsDto.fromParams(req.params);
     const dto = UpdateUserDto.fromBody(req.body);
     const user = await userService.update(id, dto, req.user!.id);
+    res.json(user);
+  };
+
+  updateStatus = async (req: Request, res: Response) => {
+    const { id } = UserIdParamsDto.fromParams(req.params);
+    const dto = UpdateUserStatusDto.fromBody(req.body);
+    const user = await userService.updateStatus(id, dto, req.user!.id);
     res.json(user);
   };
 }
