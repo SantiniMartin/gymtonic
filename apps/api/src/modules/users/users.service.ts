@@ -95,6 +95,14 @@ export class UserService {
 
     return UserResponseDto.fromEntity(user);
   }
+
+  async delete(id: string, actorId: string): Promise<void> {
+    // Un admin no puede eliminar su propia cuenta.
+    if (id === actorId) throw HttpError.forbidden('No podés eliminar tu propia cuenta');
+
+    const user = await userRepository.softDelete(id, actorId);
+    if (!user) throw HttpError.notFound('Usuario no encontrado');
+  }
 }
 
 export const userService = new UserService();

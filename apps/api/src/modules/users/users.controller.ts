@@ -40,6 +40,12 @@ export class UserController {
     const user = await userService.updateStatus(id, dto, req.user!.id);
     res.json(user);
   };
+
+  delete = async (req: Request, res: Response) => {
+    const { id } = UserIdParamsDto.fromParams(req.params);
+    await userService.delete(id, req.user!.id);
+    res.status(204).send();
+  };
 }
 
 export const userController = new UserController();

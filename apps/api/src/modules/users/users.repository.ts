@@ -164,6 +164,41 @@ export class UserRepository {
       return user;
     });
   }
+
+  /**
+   * Elimina al usuario con soft delete (deletedAt). Si era entrenador, sus alumnos quedan
+   * sin entrenador asignado. Todo en una transacción junto con el registro de auditoría.
+   * Devuelve null si el usuario no existe o ya estaba eliminado.
+   */
+  softDelete(id: string, actorId: string): Promise<User | null> {
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.user.findFirst({ where: { id, deletedAt: null } });
+      if (!current) return null;
+
+      const unassigned = await tx.memberProfile.updateMany({
+        where: { trainerId: id },
+        data: { trainerId: null },
+      });
+
+      const user = await tx.user.update({ where: { id }, data: { deletedAt: new Date() } });
+
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'USER_DELETED',
+          entity: 'User',
+          entityId: id,
+          diff: {
+            email: current.email,
+            role: current.role,
+            studentsUnassigned: unassigned.count,
+          },
+        },
+      });
+
+      return user;
+    });
+  }
 }
 
 export const userRepository = new UserRepository();
