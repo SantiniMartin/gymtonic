@@ -11,6 +11,8 @@ export const AUTH_CONFIG = {
   /** Rate limit del login: intentos fallidos por IP dentro de la ventana. */
   LOGIN_MAX_FAILED_ATTEMPTS: 10,
   LOGIN_WINDOW_MS: 15 * 60 * 1000,
+  /** Largo mínimo de contraseña al crear un usuario. */
+  PASSWORD_MIN_LENGTH: 8,
   /** Largo máximo de contraseña aceptado (evita hashear entradas enormes). */
   PASSWORD_MAX_LENGTH: 128,
 } as const;
