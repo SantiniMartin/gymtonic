@@ -13,4 +13,11 @@ export const AUTH_CONFIG = {
   LOGIN_WINDOW_MS: 15 * 60 * 1000,
   /** Largo máximo de contraseña aceptado (evita hashear entradas enormes). */
   PASSWORD_MAX_LENGTH: 128,
+    /** Largo mínimo de una contraseña nueva. */
+  PASSWORD_MIN_LENGTH: 8,
+  /** Vida del token de reseteo de contraseña (llega por email y se usa una sola vez). */
+  PASSWORD_RESET_TOKEN_TTL_SECONDS: 60 * 60,
+    /** Rate limit de forgot-password: pedidos por IP dentro de la ventana (evita el spam de mails). */
+  FORGOT_PASSWORD_MAX_REQUESTS: 5,
+  FORGOT_PASSWORD_WINDOW_MS: 15 * 60 * 1000,
 } as const;
