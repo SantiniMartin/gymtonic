@@ -45,6 +45,6 @@ export const env = {
   SMTP_HOST: optional('SMTP_HOST', 'localhost'),
   SMTP_PORT: Number(optional('SMTP_PORT', '1025')),
   SMTP_FROM: optional('SMTP_FROM', 'Gym Tonic <no-reply@gymtonic.local>'),
-
+  WEB_BASE_URL: optional('WEB_BASE_URL', 'http://localhost:5173'),
   EXERCISEDB_BASE_URL: optional('EXERCISEDB_BASE_URL', 'https://www.exercisedb.dev/api/v1'),
 };
