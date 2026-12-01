@@ -27,8 +27,8 @@ Login, tokens, roles y ABM de usuarios.
 | Issue                                                    | Tarea                                      | Labels                         | Estado       |
 | -------------------------------------------------------- | ------------------------------------------ | ------------------------------ | ------------ |
 | [#3](https://github.com/SantiniMartin/gymtonic/issues/3) | Autenticación con JWT y refresh tokens     | `backend` `auth`               | ✅ Hecho     |
-| [#4](https://github.com/SantiniMartin/gymtonic/issues/4) | Middlewares de autenticación y RBAC        | `backend` `auth`               | ⬜ Pendiente |
-| [#5](https://github.com/SantiniMartin/gymtonic/issues/5) | Recuperación y cambio de contraseña        | `backend` `auth` `integración` | ⬜ Pendiente |
+| [#4](https://github.com/SantiniMartin/gymtonic/issues/4) | Middlewares de autenticación y RBAC        | `backend` `auth`               | ✅ Hecho |
+| [#5](https://github.com/SantiniMartin/gymtonic/issues/5) | Recuperación y cambio de contraseña        | `backend` `auth` `integración` | ✅ Hecho |
 | [#6](https://github.com/SantiniMartin/gymtonic/issues/6) | ABM de usuarios y gestión de roles (admin) | `backend` `admin` `auth`       | ⬜ Pendiente |
 | [#7](https://github.com/SantiniMartin/gymtonic/issues/7) | Auditoría de acciones administrativas      | `backend` `admin`              | ⬜ Pendiente |
 
@@ -39,7 +39,7 @@ Horarios ABM y elección de entrenador.
 | Issue                                                      | Tarea                                          | Labels                          | Estado       |
 | ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | ------------ |
 | [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ⬜ Pendiente |
-| [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ⬜ Pendiente |
+| [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ✅ Hecho |
 | [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ⬜ Pendiente |
 
 ## Fase 4 · ExerciseDB y rutinas
