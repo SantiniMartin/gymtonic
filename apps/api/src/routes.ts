@@ -4,6 +4,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { passwordRouter } from './modules/password/password.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
+import { schedulesRouter } from './modules/schedules/schedules.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -14,3 +15,4 @@ apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 
+apiRouter.use('/me/schedules', schedulesRouter);
