@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { signAccessToken } from '../../src/lib/jwt.js';
 
 describe('app', () => {
   const app = createApp();
@@ -25,8 +26,11 @@ describe('app', () => {
     expect(res.status).toBe(400);
   });
 
-  it('responde 400 con los errores del DTO', async () => {
-    const res = await request(app).get('/api/trainers?page=0&pageSize=500');
+      it('responde 400 con los errores del DTO', async () => {
+    const token = signAccessToken({ id: '33333333-3333-4333-8333-333333333333', role: 'MEMBER' });
+    const res = await request(app)
+      .get('/api/trainers?page=0&pageSize=0')
+      .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(res.body.error.details).toHaveLength(2);
