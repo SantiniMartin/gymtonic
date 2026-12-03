@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HttpError } from '../../lib/http-error.js';
-import { ChangeTrainerDto } from './members.dto.js';
+import { HttpError } from '../../../../src/lib/http-error.js';
+import { ChangeTrainerDto } from '../../../../src/modules/members/members.dto.js';
 
 describe('ChangeTrainerDto', () => {
   it('acepta un trainerId UUID', () => {

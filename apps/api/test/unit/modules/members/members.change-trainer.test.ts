@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChangeTrainerDto } from './members.dto.js';
-import { memberRepository } from './members.repository.js';
-import { memberService } from './members.service.js';
-import { trainerRepository } from '../trainers/trainers.repository.js';
+import { ChangeTrainerDto } from '../../../../src/modules/members/members.dto.js';
+import { memberRepository } from '../../../../src/modules/members/members.repository.js';
+import { memberService } from '../../../../src/modules/members/members.service.js';
+import { trainerRepository } from '../../../../src/modules/trainers/trainers.repository.js';
 
-vi.mock('./members.repository.js', () => ({
+vi.mock('../../../../src/modules/members/members.repository.js', () => ({
   memberRepository: { findTrainerAssignment: vi.fn(), changeTrainer: vi.fn() },
 }));
-vi.mock('../trainers/trainers.repository.js', () => ({
+vi.mock('../../../../src/modules/trainers/trainers.repository.js', () => ({
   trainerRepository: { findActiveById: vi.fn() },
 }));
 
