@@ -28,10 +28,10 @@ export class TrainerRepository {
     trainerProfile: { include: { availability: { orderBy: { dayOfWeek: 'asc' } } } },
   } satisfies Prisma.UserInclude;
 
-  async findActive(options: {
+    async findActive(options: {
     search?: string;
-    skip: number;
-    take: number;
+    skip?: number;
+    take?: number;
   }): Promise<{ items: TrainerWithProfile[]; total: number }> {
     const where = this.activeTrainersWhere(options.search);
     const [items, total] = await prisma.$transaction([
