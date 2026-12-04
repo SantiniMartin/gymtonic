@@ -8,19 +8,28 @@ interface ScheduleData {
   endTime: string;
 }
 
-/** Valida el body del alta y de la edición (el PUT reemplaza el horario completo). */
-function parseScheduleBody(body: any): ScheduleData {
+/**
+ * Valida los campos de un horario y devuelve la lista de errores encontrados.
+ * Acepta un prefijo opcional para listas anidadas (por ejemplo `"schedules[0]."`).
+ */
+export function collectScheduleErrors(body: any, prefix = ''): string[] {
   const errors: string[] = [];
 
   if (!isDayOfWeek(body?.dayOfWeek)) {
-    errors.push('dayOfWeek: debe ser un número entero del 0 (domingo) al 6 (sábado)');
+    errors.push(`${prefix}dayOfWeek: debe ser un número entero del 0 (domingo) al 6 (sábado)`);
   }
-  if (!isTime(body?.startTime)) errors.push('startTime: formato HH:mm');
-  if (!isTime(body?.endTime)) errors.push('endTime: formato HH:mm');
+  if (!isTime(body?.startTime)) errors.push(`${prefix}startTime: formato HH:mm`);
+  if (!isTime(body?.endTime)) errors.push(`${prefix}endTime: formato HH:mm`);
   if (errors.length === 0 && body.startTime >= body.endTime) {
-    errors.push('endTime: debe ser posterior a startTime');
+    errors.push(`${prefix}endTime: debe ser posterior a startTime`);
   }
 
+  return errors;
+}
+
+/** Valida el body del alta y de la edición (el PUT reemplaza el horario completo). */
+function parseScheduleBody(body: any): ScheduleData {
+  const errors = collectScheduleErrors(body);
   if (errors.length > 0) throw HttpError.validation(errors);
   return { dayOfWeek: body.dayOfWeek, startTime: body.startTime, endTime: body.endTime };
 }

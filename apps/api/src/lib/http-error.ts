@@ -28,6 +28,11 @@ export class HttpError extends Error {
   static forbidden(message = 'No tenés permisos para esta acción') {
     return new HttpError(403, message, 'FORBIDDEN');
   }
+  static onboardingRequired(
+    message = 'Debés completar el onboarding antes de usar la aplicación',
+  ) {
+    return new HttpError(403, message, 'ONBOARDING_REQUIRED');
+  }
   static notFound(message = 'Recurso no encontrado') {
     return new HttpError(404, message, 'NOT_FOUND');
   }

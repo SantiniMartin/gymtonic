@@ -38,7 +38,7 @@ Horarios ABM y elección de entrenador.
 
 | Issue                                                      | Tarea                                          | Labels                          | Estado       |
 | ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | ------------ |
-| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ⬜ Pendiente |
+| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ✅ Hecho     |
 | [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ✅ Hecho |
 | [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ⬜ Pendiente |
 
