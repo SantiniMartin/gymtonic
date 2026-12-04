@@ -38,7 +38,7 @@ Horarios ABM y elección de entrenador.
 
 | Issue                                                      | Tarea                                          | Labels                          | Estado       |
 | ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | ------------ |
-| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ⬜ Pendiente |
+| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ✅ Hecho     |
 | [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ✅ Hecho |
 | [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ⬜ Pendiente |
 
@@ -48,7 +48,7 @@ Proxy/caché de ExerciseDB, rutinas, checks, historial y PDF.
 
 | Issue                                                      | Tarea                                       | Labels                  | Estado       |
 | ---------------------------------------------------------- | ------------------------------------------- | ----------------------- | ------------ |
-| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ⬜ Pendiente |
+| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ✅ Hecho     |
 | [#12](https://github.com/SantiniMartin/gymtonic/issues/12) | CRUD de rutinas personalizadas (entrenador) | `backend` `entrenador`  | ⬜ Pendiente |
 | [#13](https://github.com/SantiniMartin/gymtonic/issues/13) | Rutinas del alumno: ver, check e historial  | `backend` `alumno`      | ⬜ Pendiente |
 | [#14](https://github.com/SantiniMartin/gymtonic/issues/14) | Descargar rutina en PDF                     | `backend` `alumno`      | ⬜ Pendiente |

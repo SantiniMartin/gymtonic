@@ -28,6 +28,11 @@ export class HttpError extends Error {
   static forbidden(message = 'No tenés permisos para esta acción') {
     return new HttpError(403, message, 'FORBIDDEN');
   }
+  static onboardingRequired(
+    message = 'Debés completar el onboarding antes de usar la aplicación',
+  ) {
+    return new HttpError(403, message, 'ONBOARDING_REQUIRED');
+  }
   static notFound(message = 'Recurso no encontrado') {
     return new HttpError(404, message, 'NOT_FOUND');
   }
@@ -36,5 +41,8 @@ export class HttpError extends Error {
   }
   static tooManyRequests(message = 'Demasiados intentos, probá de nuevo más tarde') {
     return new HttpError(429, message, 'TOO_MANY_REQUESTS');
+  }
+  static serviceUnavailable(message = 'Servicio externo temporalmente no disponible') {
+    return new HttpError(503, message, 'SERVICE_UNAVAILABLE');
   }
 }

@@ -3,9 +3,16 @@ import request from 'supertest';
 import type { Role } from '@prisma/client';
 import { createApp } from '../../../../src/app.js';
 import { signAccessToken } from '../../../../src/lib/jwt.js';
+import { memberRepository } from '../../../../src/modules/members/members.repository.js';
 import { scheduleRepository } from '../../../../src/modules/schedules/schedules.repository.js';
 
-// Reemplazamos el repository: estos tests prueban HTTP, no la base.
+// Reemplazamos los repositories: estos tests prueban HTTP, no la base.
+vi.mock('../../../../src/modules/members/members.repository.js', () => ({
+  memberRepository: {
+    findOnboardingStatus: vi.fn(),
+  },
+}));
+
 vi.mock('../../../../src/modules/schedules/schedules.repository.js', () => ({
   scheduleRepository: {
     findByMember: vi.fn(),
@@ -39,13 +46,30 @@ function bearer(role: Role = 'MEMBER'): string {
 
 const app = createApp();
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(memberRepository.findOnboardingStatus).mockResolvedValue({
+    onboardingCompleted: true,
+  });
+});
 
 describe('GET /api/me/schedules', () => {
   it('sin token responde 401', async () => {
     const res = await request(app).get('/api/me/schedules');
 
     expect(res.status).toBe(401);
+    expect(scheduleRepository.findByMember).not.toHaveBeenCalled();
+  });
+
+  it('si el alumno no completó el onboarding responde 403 ONBOARDING_REQUIRED', async () => {
+    vi.mocked(memberRepository.findOnboardingStatus).mockResolvedValue({
+      onboardingCompleted: false,
+    });
+
+    const res = await request(app).get('/api/me/schedules').set('Authorization', bearer());
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('ONBOARDING_REQUIRED');
     expect(scheduleRepository.findByMember).not.toHaveBeenCalled();
   });
 

@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { exercisesRouter } from './modules/exercises/exercises.routes.js';
 import { passwordRouter } from './modules/password/password.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
 import { schedulesRouter } from './modules/schedules/schedules.routes.js';
-import { memberTrainerRouter } from './modules/members/members.routes.js';
+import {
+  memberOnboardingRouter,
+  memberTrainerRouter,
+} from './modules/members/members.routes.js';
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
 
@@ -16,8 +20,11 @@ apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
+apiRouter.use('/exercises', exercisesRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/trainer/students', trainerStudentsRouter);
+
+apiRouter.use('/me/onboarding', memberOnboardingRouter);
 apiRouter.use('/me/schedules', schedulesRouter);
 apiRouter.use('/me/progress', progressRouter);
 apiRouter.use('/me/profile', profileRouter);
