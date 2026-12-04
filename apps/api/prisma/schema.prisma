@@ -298,12 +298,14 @@ model RoutineCheck {
   routineDayId      String   @db.Uuid
   routineExerciseId String?  @db.Uuid
   completedAt       DateTime @default(now())
+  clientId          String?  @db.VarChar(64)
 
   member          MemberProfile    @relation(fields: [memberId], references: [userId], onDelete: Cascade)
   routineDay      RoutineDay       @relation(fields: [routineDayId], references: [id], onDelete: Cascade)
   routineExercise RoutineExercise? @relation(fields: [routineExerciseId], references: [id], onDelete: Cascade)
 
   @@index([memberId, completedAt])
+  @@unique([memberId, clientId])
 }
 
 // ─────────────────────────── Facturación ─────────────────────────────
