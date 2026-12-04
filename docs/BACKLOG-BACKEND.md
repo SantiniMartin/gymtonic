@@ -48,7 +48,7 @@ Proxy/caché de ExerciseDB, rutinas, checks, historial y PDF.
 
 | Issue                                                      | Tarea                                       | Labels                  | Estado       |
 | ---------------------------------------------------------- | ------------------------------------------- | ----------------------- | ------------ |
-| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ⬜ Pendiente |
+| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ✅ Hecho     |
 | [#12](https://github.com/SantiniMartin/gymtonic/issues/12) | CRUD de rutinas personalizadas (entrenador) | `backend` `entrenador`  | ⬜ Pendiente |
 | [#13](https://github.com/SantiniMartin/gymtonic/issues/13) | Rutinas del alumno: ver, check e historial  | `backend` `alumno`      | ⬜ Pendiente |
 | [#14](https://github.com/SantiniMartin/gymtonic/issues/14) | Descargar rutina en PDF                     | `backend` `alumno`      | ⬜ Pendiente |

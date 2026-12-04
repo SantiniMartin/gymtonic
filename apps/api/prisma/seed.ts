@@ -6,8 +6,7 @@
  *      · al día · vence pronto · adeuda 1 cuota · adeuda 2 cuotas (acceso denegado) · nuevo sin onboarding
  *  - Precio vigente de la mensualidad
  *  - Turnos (ingreso/egreso) de los entrenadores
- *
- * Las rutinas se agregan en la fase 4, cuando exista la caché de ExerciseDB.
+ *  - Ejercicios en caché (ExerciseCache) y rutinas de ejemplo con checks
  */
 import {
   PrismaClient,
@@ -59,6 +58,7 @@ async function reset() {
     prisma.routineExercise.deleteMany(),
     prisma.routineDay.deleteMany(),
     prisma.routine.deleteMany(),
+    prisma.exerciseCache.deleteMany(),
     prisma.progressEntry.deleteMany(),
     prisma.schedule.deleteMany(),
     prisma.trainerSchedule.deleteMany(),
@@ -319,12 +319,361 @@ async function main() {
     },
   ];
 
+  const createdMembers = new Map<string, { id: string }>();
   for (const m of members) {
-    await createMember({ ...m, passwordHash, adminId: admin.id });
+    const created = await createMember({ ...m, passwordHash, adminId: admin.id });
+    createdMembers.set(m.email, created);
   }
+
+  // ── Caché inicial de ejercicios (formato ExerciseDB v1) ──
+  const seedExercises = [
+    {
+      externalId: 'EIeI8Vf',
+      name: 'barbell bench press',
+      gifUrl: 'https://static.exercisedb.dev/media/EIeI8Vf.gif',
+      targetMuscles: ['pectorals'],
+      bodyParts: ['chest'],
+      equipments: ['barbell'],
+      secondaryMuscles: ['triceps', 'deltoids'],
+      instructions: [
+        'Step:1 Acostate en el banco plano con los pies firmes en el suelo.',
+        'Step:2 Bajá la barra de forma controlada hasta la línea media del pecho.',
+        'Step:3 Empujá la barra hacia arriba extendiendo los codos sin bloquearlos.',
+      ],
+    },
+    {
+      externalId: '4dF3kQp',
+      name: 'cable lat pulldown',
+      gifUrl: 'https://static.exercisedb.dev/media/4dF3kQp.gif',
+      targetMuscles: ['lats'],
+      bodyParts: ['back'],
+      equipments: ['cable'],
+      secondaryMuscles: ['biceps', 'rhomboids'],
+      instructions: [
+        'Step:1 Sentate frente a la polea alta asegurando los muslos bajo las almohadillas.',
+        'Step:2 Tomá la barra con agarre prono un poco más ancho que los hombros.',
+        'Step:3 Traccioná la barra hacia la parte superior del pecho retrayendo escápulas.',
+      ],
+    },
+    {
+      externalId: '1gF7hJk',
+      name: 'barbell full squat',
+      gifUrl: 'https://static.exercisedb.dev/media/1gF7hJk.gif',
+      targetMuscles: ['quads'],
+      bodyParts: ['upper legs'],
+      equipments: ['barbell'],
+      secondaryMuscles: ['glutes', 'hamstrings', 'abs'],
+      instructions: [
+        'Step:1 Apoyá la barra sobre los trapecios y separá los pies al ancho de hombros.',
+        'Step:2 Descendé flexionando cadera y rodillas manteniendo el torso firme.',
+        'Step:3 Subí empujando el piso con toda la planta del pie.',
+      ],
+    },
+    {
+      externalId: '8wR2tYu',
+      name: 'barbell romanian deadlift',
+      gifUrl: 'https://static.exercisedb.dev/media/8wR2tYu.gif',
+      targetMuscles: ['hamstrings'],
+      bodyParts: ['upper legs'],
+      equipments: ['barbell'],
+      secondaryMuscles: ['glutes', 'spine'],
+      instructions: [
+        'Step:1 Sostené la barra frente a los muslos con rodillas levemente flexionadas.',
+        'Step:2 Llevá la cadera hacia atrás manteniendo la espalda neutra.',
+        'Step:3 Volvé a la posición inicial contrayendo glúteos e isquiotibiales.',
+      ],
+    },
+    {
+      externalId: '6mN9pLk',
+      name: 'dumbbell seated shoulder press',
+      gifUrl: 'https://static.exercisedb.dev/media/6mN9pLk.gif',
+      targetMuscles: ['delts'],
+      bodyParts: ['shoulders'],
+      equipments: ['dumbbell'],
+      secondaryMuscles: ['triceps'],
+      instructions: [
+        'Step:1 Sentate en un banco con respaldo a 90 grados con una mancuerna en cada mano.',
+        'Step:2 Empujá las mancuernas sobre la cabeza hasta casi extender los brazos.',
+        'Step:3 Bajá de forma controlada hasta la altura de las orejas.',
+      ],
+    },
+    {
+      externalId: '2zX5cVb',
+      name: 'dumbbell Hammer Curl',
+      gifUrl: 'https://static.exercisedb.dev/media/2zX5cVb.gif',
+      targetMuscles: ['biceps'],
+      bodyParts: ['upper arms'],
+      equipments: ['dumbbell'],
+      secondaryMuscles: ['forearms'],
+      instructions: [
+        'Step:1 De pie con las palmas enfrentadas (agarre neutro) y codos pegados al torso.',
+        'Step:2 Flexioná los codos subiendo las mancuernas sin balancear el cuerpo.',
+        'Step:3 Descendé de manera controlada a la posición inicial.',
+      ],
+    },
+    {
+      externalId: '9qW4eRt',
+      name: 'cable pushdown',
+      gifUrl: 'https://static.exercisedb.dev/media/9qW4eRt.gif',
+      targetMuscles: ['triceps'],
+      bodyParts: ['upper arms'],
+      equipments: ['cable'],
+      secondaryMuscles: [],
+      instructions: [
+        'Step:1 De pie frente a la polea alta, mantené los codos fijos a los costados.',
+        'Step:2 Extendé los antebrazos hacia abajo hasta estirar los brazos.',
+        'Step:3 Volvé despacio controlando el peso.',
+      ],
+    },
+    {
+      externalId: '3vB8nMq',
+      name: 'front plank',
+      gifUrl: 'https://static.exercisedb.dev/media/3vB8nMq.gif',
+      targetMuscles: ['abs'],
+      bodyParts: ['waist'],
+      equipments: ['body weight'],
+      secondaryMuscles: ['glutes', 'shoulders'],
+      instructions: [
+        'Step:1 Apoyá antebrazos y puntas de los pies en el suelo.',
+        'Step:2 Alineá cabeza, espalda y cadera activando abdomen y glúteos.',
+        'Step:3 Mantené la postura sin dejar caer la zona lumbar.',
+      ],
+    },
+  ];
+
+  await prisma.exerciseCache.createMany({ data: seedExercises });
+
+  // ── Rutinas de ejemplo (solo alumnos con onboarding completo) ──
+  const juan = createdMembers.get('juan.perez@gymtonic.local')!;
+  const sofia = createdMembers.get('sofia.lopez@gymtonic.local')!;
+  const martin = createdMembers.get('martin.diaz@gymtonic.local')!;
+
+  const juanRoutine = await prisma.routine.create({
+    data: {
+      name: 'Fuerza e hipertrofia torso / pierna',
+      description: 'Rutina de 3 días enfocada en progresión de cargas en básicos.',
+      trainerId: laura.id,
+      memberId: juan.id,
+      startDate: daysFromToday(-14),
+      active: true,
+      days: {
+        create: [
+          {
+            order: 1,
+            dayOfWeek: 1,
+            title: 'Día 1 · Torso fuerza',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: 'EIeI8Vf',
+                  order: 1,
+                  sets: 4,
+                  reps: '6-8',
+                  restSec: 120,
+                  weightKg: new Prisma.Decimal(70),
+                  notes: 'Dejar 1 repetición en recámara.',
+                },
+                {
+                  exerciseExternalId: '4dF3kQp',
+                  order: 2,
+                  sets: 4,
+                  reps: '10',
+                  restSec: 90,
+                  weightKg: new Prisma.Decimal(55),
+                },
+                {
+                  exerciseExternalId: '6mN9pLk',
+                  order: 3,
+                  sets: 3,
+                  reps: '10-12',
+                  restSec: 90,
+                  weightKg: new Prisma.Decimal(18),
+                },
+              ],
+            },
+          },
+          {
+            order: 2,
+            dayOfWeek: 3,
+            title: 'Día 2 · Pierna completa',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: '1gF7hJk',
+                  order: 1,
+                  sets: 4,
+                  reps: '6-8',
+                  restSec: 150,
+                  weightKg: new Prisma.Decimal(90),
+                },
+                {
+                  exerciseExternalId: '8wR2tYu',
+                  order: 2,
+                  sets: 3,
+                  reps: '8-10',
+                  restSec: 120,
+                  weightKg: new Prisma.Decimal(80),
+                },
+                {
+                  exerciseExternalId: '3vB8nMq',
+                  order: 3,
+                  sets: 3,
+                  reps: '45s',
+                  restSec: 60,
+                },
+              ],
+            },
+          },
+          {
+            order: 3,
+            dayOfWeek: 5,
+            title: 'Día 3 · Brazos y accesorios',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: '2zX5cVb',
+                  order: 1,
+                  sets: 3,
+                  reps: '12',
+                  restSec: 60,
+                  weightKg: new Prisma.Decimal(14),
+                },
+                {
+                  exerciseExternalId: '9qW4eRt',
+                  order: 2,
+                  sets: 3,
+                  reps: '12-15',
+                  restSec: 60,
+                  weightKg: new Prisma.Decimal(25),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    include: { days: { include: { exercises: true } } },
+  });
+
+  // Checks de historial para el primer día de Juan
+  const firstDay = juanRoutine.days[0]!;
+  await prisma.routineCheck.createMany({
+    data: firstDay.exercises.map((ex) => ({
+      memberId: juan.id,
+      routineDayId: firstDay.id,
+      routineExerciseId: ex.id,
+      completedAt: daysFromToday(-3),
+    })),
+  });
+
+  await prisma.routine.create({
+    data: {
+      name: 'Full body 2 días',
+      description: ' Plan general de fuerza y control postural.',
+      trainerId: laura.id,
+      memberId: sofia.id,
+      startDate: daysFromToday(-7),
+      active: true,
+      days: {
+        create: [
+          {
+            order: 1,
+            dayOfWeek: 1,
+            title: 'Día A · Empuje y dominante de rodilla',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: '1gF7hJk',
+                  order: 1,
+                  sets: 3,
+                  reps: '10',
+                  restSec: 90,
+                  weightKg: new Prisma.Decimal(45),
+                },
+                {
+                  exerciseExternalId: 'EIeI8Vf',
+                  order: 2,
+                  sets: 3,
+                  reps: '10',
+                  restSec: 90,
+                  weightKg: new Prisma.Decimal(30),
+                },
+              ],
+            },
+          },
+          {
+            order: 2,
+            dayOfWeek: 4,
+            title: 'Día B · Tracción y cadena posterior',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: '8wR2tYu',
+                  order: 1,
+                  sets: 3,
+                  reps: '10',
+                  restSec: 90,
+                  weightKg: new Prisma.Decimal(40),
+                },
+                {
+                  exerciseExternalId: '4dF3kQp',
+                  order: 2,
+                  sets: 3,
+                  reps: '12',
+                  restSec: 75,
+                  weightKg: new Prisma.Decimal(35),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.routine.create({
+    data: {
+      name: 'Acondicionamiento funcional',
+      description: 'Circuito metabólico y zona media.',
+      trainerId: diego.id,
+      memberId: martin.id,
+      startDate: daysFromToday(-21),
+      active: true,
+      days: {
+        create: [
+          {
+            order: 1,
+            dayOfWeek: 2,
+            title: 'Sesión funcional + core',
+            exercises: {
+              create: [
+                {
+                  exerciseExternalId: '6mN9pLk',
+                  order: 1,
+                  sets: 3,
+                  reps: '12',
+                  restSec: 60,
+                  weightKg: new Prisma.Decimal(14),
+                },
+                {
+                  exerciseExternalId: '3vB8nMq',
+                  order: 2,
+                  sets: 4,
+                  reps: '40s',
+                  restSec: 45,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  });
 
   const counts = {
     usuarios: await prisma.user.count(),
+    ejerciciosCache: await prisma.exerciseCache.count(),
+    rutinas: await prisma.routine.count(),
     cuotas: await prisma.invoice.count(),
     turnos: await prisma.trainerShift.count(),
   };
