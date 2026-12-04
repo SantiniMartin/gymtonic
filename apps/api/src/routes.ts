@@ -11,6 +11,7 @@ import {
   memberTrainerRouter,
 } from './modules/members/members.routes.js';
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
+import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -25,4 +26,6 @@ apiRouter.use('/trainer/students', trainerStudentsRouter);
 
 apiRouter.use('/me/onboarding', memberOnboardingRouter);
 apiRouter.use('/me/schedules', schedulesRouter);
+apiRouter.use('/me/progress', progressRouter);
+apiRouter.use('/me/profile', profileRouter);
 apiRouter.use('/me/trainer', memberTrainerRouter);

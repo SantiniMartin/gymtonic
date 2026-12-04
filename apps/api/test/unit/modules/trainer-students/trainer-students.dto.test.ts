@@ -197,6 +197,7 @@ describe('StudentDetailDto', () => {
         weightKg: 78.5,
         heightCm: 176,
         age: 31,
+        bmi: 25.3,
         notes: 'Arranca la rutina',
       },
     ]);

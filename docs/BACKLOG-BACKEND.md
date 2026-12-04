@@ -60,7 +60,7 @@ Línea de progreso del alumno (peso, edad, altura).
 
 | Issue                                                      | Tarea                        | Labels             | Estado       |
 | ---------------------------------------------------------- | ---------------------------- | ------------------ | ------------ |
-| [#16](https://github.com/SantiniMartin/gymtonic/issues/16) | Línea de progreso del alumno | `backend` `alumno` | ⬜ Pendiente |
+| [#16](https://github.com/SantiniMartin/gymtonic/issues/16) | Línea de progreso del alumno | `backend` `alumno` | ✅ Hecho |
 
 ## Fase 6 · Facturación y pagos
 

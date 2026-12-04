@@ -1,4 +1,5 @@
 import { BUSINESS_RULES } from '../../config/business-rules.js';
+import { bodyMassIndex } from '../../lib/body-metrics.js';
 import { HttpError } from '../../lib/http-error.js';
 import { PaginationDto } from '../../lib/pagination.js';
 import { isUuid } from '../../lib/validators.js';
@@ -163,21 +164,25 @@ export class StudentProgressDto {
     public readonly weightKg: number | null,
     public readonly heightCm: number | null,
     public readonly age: number | null,
+    public readonly bmi: number | null,
     public readonly notes: string | null,
   ) {}
 
   static fromEntity(p: StudentDetailEntity['progress'][number]): StudentProgressDto {
+    const weightKg = p.weightKg?.toNumber() ?? null;
+    const heightCm = p.heightCm?.toNumber() ?? null;
+
     return new StudentProgressDto(
       p.id,
       dateOnly(p.date),
-      p.weightKg?.toNumber() ?? null,
-      p.heightCm?.toNumber() ?? null,
+      weightKg,
+      heightCm,
       p.age,
+      bodyMassIndex(weightKg, heightCm),
       p.notes,
     );
   }
 }
-
 export class StudentRoutineDto {
   constructor(
     public readonly id: string,
