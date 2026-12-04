@@ -42,4 +42,7 @@ export class HttpError extends Error {
   static tooManyRequests(message = 'Demasiados intentos, probá de nuevo más tarde') {
     return new HttpError(429, message, 'TOO_MANY_REQUESTS');
   }
+  static serviceUnavailable(message = 'Servicio externo temporalmente no disponible') {
+    return new HttpError(503, message, 'SERVICE_UNAVAILABLE');
+  }
 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { exercisesRouter } from './modules/exercises/exercises.routes.js';
 import { passwordRouter } from './modules/password/password.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
@@ -18,6 +19,7 @@ apiRouter.use('/health', healthRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
+apiRouter.use('/exercises', exercisesRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/trainer/students', trainerStudentsRouter);
 
