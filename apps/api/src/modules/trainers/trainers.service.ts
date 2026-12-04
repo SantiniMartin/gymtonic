@@ -1,6 +1,8 @@
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
+import { scheduleRepository } from '../schedules/schedules.repository.js';
 import { ListTrainersQueryDto, TrainerResponseDto } from './trainers.dto.js';
+import { isTrainerCompatible } from './trainers.compatibility.js';
 import { trainerRepository } from './trainers.repository.js';
 
 /**
@@ -9,7 +11,18 @@ import { trainerRepository } from './trainers.repository.js';
  * No sabe nada de Express (req/res) ni de Prisma.
  */
 export class TrainerService {
-  async list(query: ListTrainersQueryDto): Promise<PaginatedResponseDto<TrainerResponseDto>> {
+  /**
+   * Lista los entrenadores activos. Con `compatibleWithMySchedule`, deja solo los que
+   * cubren los horarios del alumno `memberId`.
+   */
+  async list(
+    query: ListTrainersQueryDto,
+    memberId?: string,
+  ): Promise<PaginatedResponseDto<TrainerResponseDto>> {
+    if (query.compatibleWithMySchedule && memberId) {
+      return this.listCompatible(query, memberId);
+    }
+
     const { items, total } = await trainerRepository.findActive({
       search: query.search,
       skip: query.pagination.skip,
@@ -28,6 +41,29 @@ export class TrainerService {
     const trainer = await trainerRepository.findActiveById(id);
     if (!trainer) throw HttpError.notFound('Entrenador no encontrado');
     return TrainerResponseDto.fromEntity(trainer);
+  }
+
+  /** Filtra en memoria (hay pocos entrenadores) y pagina el resultado. */
+  private async listCompatible(
+    query: ListTrainersQueryDto,
+    memberId: string,
+  ): Promise<PaginatedResponseDto<TrainerResponseDto>> {
+    const [{ items }, schedules] = await Promise.all([
+      trainerRepository.findActive({ search: query.search }),
+      scheduleRepository.findByMember(memberId),
+    ]);
+
+    const compatible = items.filter((trainer) =>
+      isTrainerCompatible(trainer.trainerProfile?.availability ?? [], schedules),
+    );
+
+    const { skip, pageSize, page } = query.pagination;
+    return {
+      items: compatible.slice(skip, skip + pageSize).map(TrainerResponseDto.fromEntity),
+      total: compatible.length,
+      page,
+      pageSize,
+    };
   }
 }
 
