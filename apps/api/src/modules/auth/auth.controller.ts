@@ -23,6 +23,19 @@ function clearRefreshCookieOptions(): CookieOptions {
   };
 }
 
+function readCookie(req: Request, name: string): string | undefined {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const eqIndex = part.indexOf('=');
+    if (eqIndex === -1) continue;
+    if (part.slice(0, eqIndex).trim() === name) {
+      return decodeURIComponent(part.slice(eqIndex + 1).trim());
+    }
+  }
+  return undefined;
+}
+
 export class AuthController {
   login = async (req: Request, res: Response) => {
     const dto = LoginDto.fromBody(req.body);
@@ -32,7 +45,7 @@ export class AuthController {
   };
 
   refresh = async (req: Request, res: Response) => {
-    const rawToken = req.cookies?.[AUTH_CONFIG.REFRESH_COOKIE_NAME] as string | undefined;
+    const rawToken = readCookie(req, AUTH_CONFIG.REFRESH_COOKIE_NAME);
     try {
       const { response, refreshToken } = await authService.refresh(rawToken);
       res.cookie(AUTH_CONFIG.REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
@@ -44,7 +57,7 @@ export class AuthController {
   };
 
   logout = async (req: Request, res: Response) => {
-    const rawToken = req.cookies?.[AUTH_CONFIG.REFRESH_COOKIE_NAME] as string | undefined;
+    const rawToken = readCookie(req, AUTH_CONFIG.REFRESH_COOKIE_NAME);
     await authService.logout(rawToken);
     res.clearCookie(AUTH_CONFIG.REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
     res.status(204).send();
