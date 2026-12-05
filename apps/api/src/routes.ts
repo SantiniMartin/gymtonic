@@ -14,6 +14,7 @@ import { trainerStudentsRouter } from './modules/trainer-students/trainer-studen
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
 import { historyRouter, routinesRouter, trainerRoutinesRouter,
 } from './modules/routines/routines.routes.js';
+import { adminMembersQrRouter, memberQrRouter } from './modules/qr/qr.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -24,8 +25,8 @@ apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
 apiRouter.use('/exercises', exercisesRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
+apiRouter.use('/admin/members', adminMembersQrRouter);
 apiRouter.use('/trainer/students', trainerStudentsRouter);
-
 apiRouter.use('/me/onboarding', memberOnboardingRouter);
 apiRouter.use('/me/schedules', schedulesRouter);
 apiRouter.use('/me/progress', progressRouter);
@@ -33,4 +34,5 @@ apiRouter.use('/me/profile', profileRouter);
 apiRouter.use('/me/trainer', memberTrainerRouter);
 apiRouter.use('/me/routines', routinesRouter);
 apiRouter.use('/me/history', historyRouter);
+apiRouter.use('/me/qr', memberQrRouter);
 apiRouter.use('/trainer/routines', trainerRoutinesRouter);
