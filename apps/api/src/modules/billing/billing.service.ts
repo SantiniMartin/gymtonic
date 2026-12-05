@@ -1,7 +1,14 @@
-import { InvoiceStatus } from '@prisma/client';
+import { InvoiceStatus, PaymentStatus } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { auditRepository } from '../audit/audit.repository.js';
-import { BillingJobResultDto, InvoiceResponseDto } from './billing.dto.js';
+import {
+  BillingJobResultDto,
+  CreateManualPaymentDto,
+  InvoiceResponseDto,
+  ManualPaymentBatchResponseDto,
+  PaymentResponseDto,
+  RefundPaymentDto,
+} from './billing.dto.js';
 import { billingRepository, type CreateInvoiceInput } from './billing.repository.js';
 
 /** Normaliza una fecha a 00:00:00.000 UTC. */
@@ -94,6 +101,68 @@ export class BillingService {
   async listMemberInvoices(memberId: string): Promise<InvoiceResponseDto[]> {
     const invoices = await billingRepository.findInvoicesByMember(memberId);
     return invoices.map(InvoiceResponseDto.fromEntity);
+  }
+
+  // ──────────────────── Pagos manuales y reintegros ────────────────────
+
+  /**
+   * Registra pagos en efectivo o transferencia para una o varias cuotas en una operación atómica.
+   */
+  async recordManualPayment(
+    actorId: string,
+    dto: CreateManualPaymentDto,
+  ): Promise<ManualPaymentBatchResponseDto> {
+    const invoices = await billingRepository.findInvoicesByIds(dto.invoiceIds);
+    if (invoices.length !== dto.invoiceIds.length) {
+      throw HttpError.notFound('Una o más cuotas no existen');
+    }
+
+    const alreadyPaid = invoices.filter((inv) => inv.status === InvoiceStatus.PAID);
+    if (alreadyPaid.length > 0) {
+      throw HttpError.conflict('Una o más cuotas ya se encuentran pagadas');
+    }
+
+    const payments = await billingRepository.recordManualPayments({
+      invoices,
+      method: dto.method,
+      notes: dto.notes,
+      actorId,
+      paidAt: new Date(),
+    });
+
+    const dtos = payments.map(PaymentResponseDto.fromEntity);
+    const totalAmount = dtos.reduce((sum, p) => sum + p.amount, 0);
+    return new ManualPaymentBatchResponseDto(dtos, totalAmount);
+  }
+
+  /**
+   * Reintegra un pago aprobado y revierte la cuota a PENDING u OVERDUE según su fecha de vencimiento.
+   */
+  async refundPayment(
+    actorId: string,
+    paymentId: string,
+    dto: RefundPaymentDto,
+    now: Date = new Date(),
+  ): Promise<PaymentResponseDto> {
+    const payment = await billingRepository.findPaymentById(paymentId);
+    if (!payment) throw HttpError.notFound('Pago no encontrado');
+    if (payment.status !== PaymentStatus.APPROVED) {
+      throw HttpError.conflict('Solo se pueden reintegrar pagos aprobados');
+    }
+
+    const today = startOfUtcDay(now);
+    const newInvoiceStatus =
+      payment.invoice.dueDate < today ? InvoiceStatus.OVERDUE : InvoiceStatus.PENDING;
+
+    const updated = await billingRepository.refundPayment({
+      payment,
+      newInvoiceStatus,
+      reason: dto.reason,
+      actorId,
+      refundedAt: now,
+    });
+
+    return PaymentResponseDto.fromEntity(updated);
   }
 }
 

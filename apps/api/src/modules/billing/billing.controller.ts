@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import { RunBillingJobDto } from './billing.dto.js';
+import {
+  CreateManualPaymentDto,
+  PaymentIdParamsDto,
+  RefundPaymentDto,
+  RunBillingJobDto,
+} from './billing.dto.js';
 import { billingService } from './billing.service.js';
 
 export class BillingController {
@@ -12,6 +17,19 @@ export class BillingController {
   listMine = async (req: Request, res: Response) => {
     const invoices = await billingService.listMemberInvoices(req.user!.id);
     res.json(invoices);
+  };
+
+  recordManualPayment = async (req: Request, res: Response) => {
+    const dto = CreateManualPaymentDto.fromBody(req.body);
+    const result = await billingService.recordManualPayment(req.user!.id, dto);
+    res.status(201).json(result);
+  };
+
+  refundPayment = async (req: Request, res: Response) => {
+    const { id } = PaymentIdParamsDto.fromParams(req.params);
+    const dto = RefundPaymentDto.fromBody(req.body);
+    const result = await billingService.refundPayment(req.user!.id, id, dto);
+    res.json(result);
   };
 }
 

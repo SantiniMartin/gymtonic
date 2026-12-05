@@ -11,6 +11,13 @@ adminBillingRouter.use(requireAuth, requireRole(Role.ADMIN));
 
 adminBillingRouter.post('/jobs/run', billingController.runJob);
 
+// /api/admin/payments
+export const adminPaymentsRouter = Router();
+adminPaymentsRouter.use(requireAuth, requireRole(Role.ADMIN));
+
+adminPaymentsRouter.post('/manual', billingController.recordManualPayment);
+adminPaymentsRouter.post('/:id/refund', billingController.refundPayment);
+
 // /api/me/invoices
 export const memberInvoicesRouter = Router();
 memberInvoicesRouter.use(requireAuth, requireRole(Role.MEMBER), requireOnboarding);
