@@ -18,6 +18,14 @@ adminPaymentsRouter.use(requireAuth, requireRole(Role.ADMIN));
 adminPaymentsRouter.post('/manual', billingController.recordManualPayment);
 adminPaymentsRouter.post('/:id/refund', billingController.refundPayment);
 
+// /api/admin/members
+export const adminMembersBillingRouter = Router();
+adminMembersBillingRouter.use(requireAuth, requireRole(Role.ADMIN));
+
+// /payments-status va antes que /:id/account para que no colisione con :id.
+adminMembersBillingRouter.get('/payments-status', billingController.listMembersPaymentStatus);
+adminMembersBillingRouter.get('/:id/account', billingController.getMemberAccount);
+
 // /api/me/invoices
 export const memberInvoicesRouter = Router();
 memberInvoicesRouter.use(requireAuth, requireRole(Role.MEMBER), requireOnboarding);

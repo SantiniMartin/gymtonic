@@ -4,14 +4,24 @@ import {
   type InvoiceStatus,
   type Payment,
   type PaymentStatus,
+  type UserStatus,
 } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
+import { PaginationDto } from '../../lib/pagination.js';
 import { isOneOf, isUuid } from '../../lib/validators.js';
 import { parseDateOnly } from '../progress/progress.dto.js';
 
 const MANUAL_PAYMENT_METHODS = [PaymentMethod.CASH, PaymentMethod.TRANSFER] as const;
 export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number];
 const MAX_NOTES_LENGTH = 500;
+
+export const MEMBER_PAYMENT_STATUSES = [
+  'UP_TO_DATE',
+  'DUE_SOON',
+  'DEBT_ONE',
+  'DEBT_TWO_OR_MORE',
+] as const;
+export type MemberPaymentStatus = (typeof MEMBER_PAYMENT_STATUSES)[number];
 
 function dateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -193,5 +203,118 @@ export class ManualPaymentBatchResponseDto {
   constructor(
     public readonly payments: PaymentResponseDto[],
     public readonly totalAmount: number,
+  ) {}
+}
+
+// ── Estado de pagos y estado de cuenta (#21) ──
+
+/** Parámetro :id de /api/admin/members/:id/account */
+export class MemberAccountParamsDto {
+  constructor(public readonly id: string) {}
+
+  static fromParams(params: Record<string, unknown>): MemberAccountParamsDto {
+    if (!isUuid(params.id)) throw HttpError.validation(['id: debe ser un UUID válido']);
+    return new MemberAccountParamsDto(params.id);
+  }
+}
+
+/** GET /api/admin/members/payments-status?status=&search=&page=&pageSize= */
+export class ListMembersPaymentStatusQueryDto {
+  constructor(
+    public readonly pagination: PaginationDto,
+    public readonly status?: MemberPaymentStatus,
+    public readonly search?: string,
+  ) {}
+
+  static fromQuery(query: Record<string, unknown>): ListMembersPaymentStatusQueryDto {
+    const errors: string[] = [];
+
+    let status: MemberPaymentStatus | undefined;
+    if (query.status !== undefined && query.status !== '') {
+      if (isOneOf(query.status, MEMBER_PAYMENT_STATUSES)) {
+        status = query.status;
+      } else {
+        errors.push(`status: debe ser uno de ${MEMBER_PAYMENT_STATUSES.join(', ')}`);
+      }
+    }
+
+    let search: string | undefined;
+    if (typeof query.search === 'string' && query.search.trim().length > 0) {
+      search = query.search.trim();
+    }
+
+    let pagination: PaginationDto | undefined;
+    try {
+      pagination = PaginationDto.fromQuery(query);
+    } catch (err) {
+      if (err instanceof HttpError && Array.isArray(err.details)) {
+        errors.push(...(err.details as string[]));
+      } else {
+        throw err;
+      }
+    }
+
+    if (errors.length > 0 || !pagination) throw HttpError.validation(errors);
+    return new ListMembersPaymentStatusQueryDto(pagination, status, search);
+  }
+}
+
+export interface MemberPaymentSummary {
+  paymentStatus: MemberPaymentStatus;
+  overdueInvoicesCount: number;
+  overdueAmount: number;
+  pendingAmount: number;
+  totalPaidAmount: number;
+  balance: number;
+  lastPaymentAt: string | null;
+  lastPaymentAmount: number | null;
+  nextDueDate: string | null;
+}
+
+export class MemberPaymentStatusItemDto {
+  constructor(
+    public readonly memberId: string,
+    public readonly firstName: string,
+    public readonly lastName: string,
+    public readonly email: string,
+    public readonly status: MemberPaymentStatus,
+    public readonly overdueInvoicesCount: number,
+    public readonly overdueAmount: number,
+    public readonly balance: number,
+    public readonly lastPaymentAt: string | null,
+    public readonly lastPaymentAmount: number | null,
+    public readonly nextDueDate: string | null,
+  ) {}
+}
+
+export class AccountPaymentResponseDto {
+  constructor(
+    public readonly id: string,
+    public readonly invoiceId: string,
+    public readonly period: string,
+    public readonly method: PaymentMethod,
+    public readonly status: PaymentStatus,
+    public readonly amount: number,
+    public readonly registeredById: string | null,
+    public readonly createdAt: string,
+  ) {}
+}
+
+export interface MemberAccountHeader {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  status: UserStatus;
+  membershipStartDate: string;
+}
+
+export class MemberAccountResponseDto {
+  constructor(
+    public readonly member: MemberAccountHeader,
+    public readonly summary: MemberPaymentSummary,
+    public readonly invoices: InvoiceResponseDto[],
+    public readonly payments: AccountPaymentResponseDto[],
   ) {}
 }

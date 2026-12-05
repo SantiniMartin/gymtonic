@@ -224,6 +224,84 @@ export class BillingRepository {
       return { ...updatedPayment, invoice: updatedInvoice };
     });
   }
+
+  // ──────────────────── Estado de pagos y cuenta (#21) ────────────────────
+
+  /** Lista alumnos (no eliminados) con sus cuotas y pagos para calcular el estado de pagos. */
+  findMembersWithBilling(search?: string) {
+    const words = search?.split(/\s+/).filter(Boolean) ?? [];
+    return prisma.memberProfile.findMany({
+      where: {
+        user: {
+          role: Role.MEMBER,
+          deletedAt: null,
+          ...(words.length > 0 && {
+            AND: words.map((word) => ({
+              OR: [
+                { firstName: { contains: word, mode: 'insensitive' } },
+                { lastName: { contains: word, mode: 'insensitive' } },
+                { email: { contains: word, mode: 'insensitive' } },
+              ],
+            })),
+          }),
+        },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            status: true,
+          },
+        },
+        invoices: {
+          orderBy: [{ period: 'desc' }, { dueDate: 'desc' }],
+          include: {
+            payments: {
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /** Obtiene un alumno específico con todas sus cuotas y pagos para su estado de cuenta. */
+  findMemberAccountById(memberId: string) {
+    return prisma.memberProfile.findFirst({
+      where: {
+        userId: memberId,
+        user: { role: Role.MEMBER, deletedAt: null },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            status: true,
+          },
+        },
+        invoices: {
+          orderBy: [{ period: 'desc' }, { dueDate: 'desc' }],
+          include: {
+            payments: {
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+        },
+      },
+    });
+  }
 }
+
+export type MemberWithBilling = NonNullable<
+  Awaited<ReturnType<BillingRepository['findMemberAccountById']>>
+>;
 
 export const billingRepository = new BillingRepository();
