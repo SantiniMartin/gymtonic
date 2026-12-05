@@ -11,7 +11,21 @@ export interface CreateAuditLogData {
   entity: string;
   /** Id del registro afectado (texto libre, no necesariamente UUID). */
   entityId?: string;
-  /** Qué cambió. Formato acordado: { before, after }. */
+  /** Qué cambió. Formato acordado: { before, after }. Nunca incluir contraseñas ni hashes. */
+  diff?: Prisma.InputJsonValue;
+}
+
+/** Una acción administrativa con actor y registro específico para auditoría transaccional. */
+export interface AuditEntry {
+  /** Quién hizo la acción (id del admin). */
+  actorId: string;
+  /** Qué hizo, en MAYÚSCULAS: "USER_CREATED", "USER_ROLE_CHANGED"... */
+  action: string;
+  /** Sobre qué tipo de registro: "User", "MembershipPrice"... */
+  entity: string;
+  /** Sobre cuál registro. */
+  entityId: string;
+  /** Qué cambió: { before: {...}, after: {...} }. Nunca incluir contraseñas ni hashes. */
   diff?: Prisma.InputJsonValue;
 }
 
@@ -27,8 +41,16 @@ export interface AuditLogFilters {
  * Repository de auditoría: único lugar donde se consulta la tabla AuditLog.
  */
 export class AuditRepository {
-  create(data: CreateAuditLogData): Promise<AuditLog> {
-    return prisma.auditLog.create({ data });
+  create(data: CreateAuditLogData, tx: Prisma.TransactionClient = prisma): Promise<AuditLog> {
+    return tx.auditLog.create({ data });
+  }
+
+  /**
+   * Registra una acción administrativa; acepta el cliente de una transacción (`tx`)
+   * para guardar la acción y su auditoría de forma atómica.
+   */
+  async record(entry: AuditEntry, tx: Prisma.TransactionClient = prisma): Promise<void> {
+    await this.create(entry, tx);
   }
 
   /** Arma el filtro: solo incluye las condiciones que realmente se enviaron. */
