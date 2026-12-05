@@ -42,3 +42,120 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  prisma-db:
+    name: Prisma y PostgreSQL (validate, migrate, seed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gymtonic
+          POSTGRES_PASSWORD: gymtonic
+          POSTGRES_DB: gymtonic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U gymtonic"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://gymtonic:gymtonic@localhost:5432/gymtonic?schema=public
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Validar schema de Prisma
+        run: pnpm --filter @gymtonic/api exec prisma validate
+
+      - name: Aplicar migraciones
+        run: pnpm --filter @gymtonic/api prisma:deploy
+
+      - name: Ejecutar seed
+        run: pnpm --filter @gymtonic/api prisma:seed
+
+  audit:
+    name: Auditoría de dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Auditar dependencias de producción (high/critical)
+        run: pnpm audit --prod --audit-level=high
+        continue-on-error: true
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gymtonic
+          POSTGRES_PASSWORD: gymtonic
+          POSTGRES_DB: gymtonic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U gymtonic"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: development
+      PORT: '4000'
+      CORS_ORIGINS: http://localhost:5173
+      DATABASE_URL: postgresql://gymtonic:gymtonic@localhost:5432/gymtonic?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-long
+      BILLING_JOB_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Aplicar migraciones y seed
+        run: |
+          pnpm --filter @gymtonic/api prisma:deploy
+          pnpm --filter @gymtonic/api prisma:seed
+
+      - name: Instalar navegador Chromium (Playwright)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Ejecutar tests E2E
+        run: pnpm test:e2e
+
+      - name: Subir reporte Playwright en caso de fallo
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
