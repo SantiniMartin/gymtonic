@@ -31,4 +31,9 @@ export const trainerRoutinesRouter = Router();
 // El entrenador solo accede a las rutinas que armó él.
 trainerRoutinesRouter.use(requireAuth, requireRole(Role.TRAINER));
 
+trainerRoutinesRouter.get('/', routineController.trainerList);
+trainerRoutinesRouter.post('/', routineController.trainerCreate);
 trainerRoutinesRouter.get('/:id/pdf', routineController.trainerPdf);
+trainerRoutinesRouter.get('/:id', routineController.trainerGetById);
+trainerRoutinesRouter.put('/:id', routineController.trainerUpdate);
+trainerRoutinesRouter.delete('/:id', routineController.trainerDelete);

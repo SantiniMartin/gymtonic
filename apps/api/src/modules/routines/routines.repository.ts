@@ -1,5 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import { UserStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
+import type { RoutineDayInput } from './routines.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,6 +44,51 @@ export interface FindChecksParams {
   memberId: string;
   from?: Date;
   to?: Date;
+}
+
+export interface FindTrainerRoutinesParams {
+  trainerId: string;
+  memberId?: string;
+  active?: boolean;
+}
+
+export interface CreateRoutineData {
+  trainerId: string;
+  memberId: string;
+  name: string;
+  description: string | null;
+  startDate?: Date;
+  endDate: Date | null;
+  active: boolean;
+  days: RoutineDayInput[];
+}
+
+export interface UpdateRoutineData {
+  name?: string;
+  description?: string | null;
+  startDate?: Date;
+  endDate?: Date | null;
+  active?: boolean;
+  days?: RoutineDayInput[];
+}
+
+function mapDaysCreate(days: RoutineDayInput[]) {
+  return days.map((day) => ({
+    order: day.order,
+    dayOfWeek: day.dayOfWeek,
+    title: day.title,
+    exercises: {
+      create: day.exercises.map((ex) => ({
+        exerciseExternalId: ex.exerciseExternalId,
+        order: ex.order,
+        sets: ex.sets,
+        reps: ex.reps,
+        restSec: ex.restSec,
+        weightKg: ex.weightKg,
+        notes: ex.notes,
+      })),
+    },
+  }));
 }
 
 export class RoutineRepository {
@@ -128,6 +174,89 @@ export class RoutineRepository {
       orderBy: { completedAt: 'desc' },
       include: checkInclude,
     });
+  }
+
+  // ────────────────────────── Entrenador ──────────────────────────
+
+  /** Perfil del alumno activo para verificar a qué entrenador pertenece. */
+  findMemberForAssignment(memberId: string) {
+    return prisma.memberProfile.findFirst({
+      where: {
+        userId: memberId,
+        user: { deletedAt: null, status: UserStatus.ACTIVE },
+      },
+      select: { userId: true, trainerId: true },
+    });
+  }
+
+  findByTrainer(params: FindTrainerRoutinesParams): Promise<RoutineWithDays[]> {
+    return prisma.routine.findMany({
+      where: {
+        trainerId: params.trainerId,
+        ...(params.memberId !== undefined && { memberId: params.memberId }),
+        ...(params.active !== undefined && { active: params.active }),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: routineInclude,
+    });
+  }
+
+  findOwnedByTrainer(id: string, trainerId: string): Promise<RoutineWithDays | null> {
+    return prisma.routine.findFirst({
+      where: { id, trainerId },
+      include: routineInclude,
+    });
+  }
+
+  createForTrainer(data: CreateRoutineData): Promise<RoutineWithDays> {
+    return prisma.routine.create({
+      data: {
+        trainerId: data.trainerId,
+        memberId: data.memberId,
+        name: data.name,
+        description: data.description,
+        ...(data.startDate !== undefined && { startDate: data.startDate }),
+        endDate: data.endDate,
+        active: data.active,
+        days: { create: mapDaysCreate(data.days) },
+      },
+      include: routineInclude,
+    });
+  }
+
+  updateForTrainer(id: string, data: UpdateRoutineData): Promise<RoutineWithDays> {
+    const scalarData: Prisma.RoutineUpdateInput = {
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.description !== undefined && { description: data.description }),
+      ...(data.startDate !== undefined && { startDate: data.startDate }),
+      ...(data.endDate !== undefined && { endDate: data.endDate }),
+      ...(data.active !== undefined && { active: data.active }),
+    };
+
+    if (!data.days) {
+      return prisma.routine.update({
+        where: { id },
+        data: scalarData,
+        include: routineInclude,
+      });
+    }
+
+    const days = data.days;
+    return prisma.$transaction(async (tx) => {
+      await tx.routineDay.deleteMany({ where: { routineId: id } });
+      return tx.routine.update({
+        where: { id },
+        data: {
+          ...scalarData,
+          days: { create: mapDaysCreate(days) },
+        },
+        include: routineInclude,
+      });
+    });
+  }
+
+  async deleteById(id: string): Promise<void> {
+    await prisma.routine.delete({ where: { id } });
   }
 }
 

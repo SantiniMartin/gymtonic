@@ -1,10 +1,18 @@
 import { HttpError } from '../../lib/http-error.js';
-import { isUuid } from '../../lib/validators.js';
+import { isDayOfWeek, isNonEmptyString, isUuid } from '../../lib/validators.js';
 import { parseDateOnly } from '../progress/progress.dto.js';
 import type { ExerciseCache } from '@prisma/client';
 import type { CheckWithRelations, RoutineWithDays } from './routines.repository.js';
 
 const MAX_CLIENT_ID_LENGTH = 64;
+const MAX_NAME_LENGTH = 120;
+const MAX_DESCRIPTION_LENGTH = 1000;
+const MAX_EXERCISE_ID_LENGTH = 100;
+const MAX_REPS_LENGTH = 20;
+const MAX_NOTES_LENGTH = 500;
+const MAX_SETS = 100;
+const MAX_REST_SEC = 3600;
+const MAX_WEIGHT_KG = 1000;
 
 /** Parámetro :id de /api/me/routines/:id y /api/me/routines/checks/:id */
 export class RoutineIdParamsDto {
@@ -74,6 +82,345 @@ export class HistoryQueryDto {
 
     if (errors.length > 0) throw HttpError.validation(errors);
     return new HistoryQueryDto(from, to);
+  }
+}
+
+// ── Entrada (entrenador) ──
+
+export interface RoutineExerciseInput {
+  exerciseExternalId: string;
+  order: number;
+  sets: number;
+  reps: string;
+  restSec: number | null;
+  weightKg: number | null;
+  notes: string | null;
+}
+
+export interface RoutineDayInput {
+  order: number;
+  dayOfWeek: number | null;
+  title: string;
+  exercises: RoutineExerciseInput[];
+}
+
+function parseOptionalNullableText(
+  value: unknown,
+  field: string,
+  maxLength: number,
+  errors: string[],
+): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string') {
+    errors.push(`${field}: debe ser texto`);
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > maxLength) {
+    errors.push(`${field}: máximo ${maxLength} caracteres`);
+    return undefined;
+  }
+  return trimmed;
+}
+
+function parseRoutineExercises(
+  rawExercises: unknown,
+  dayIndex: number,
+  errors: string[],
+): RoutineExerciseInput[] {
+  if (!Array.isArray(rawExercises) || rawExercises.length === 0) {
+    errors.push(`days[${dayIndex}].exercises: debe incluir al menos un ejercicio`);
+    return [];
+  }
+
+  const parsed: RoutineExerciseInput[] = [];
+  rawExercises.forEach((raw, exIndex) => {
+    const prefix = `days[${dayIndex}].exercises[${exIndex}]`;
+    const item = raw as Record<string, unknown> | null | undefined;
+
+    const exerciseExternalId = isNonEmptyString(item?.exerciseExternalId)
+      ? item.exerciseExternalId.trim()
+      : '';
+    if (!exerciseExternalId || exerciseExternalId.length > MAX_EXERCISE_ID_LENGTH) {
+      errors.push(`${prefix}.exerciseExternalId: es obligatorio`);
+    }
+
+    let order = exIndex + 1;
+    if (item?.order !== undefined) {
+      if (Number.isInteger(item.order) && (item.order as number) >= 1) {
+        order = item.order as number;
+      } else {
+        errors.push(`${prefix}.order: debe ser un entero mayor o igual a 1`);
+      }
+    }
+
+    const sets = item?.sets;
+    if (!Number.isInteger(sets) || (sets as number) < 1 || (sets as number) > MAX_SETS) {
+      errors.push(`${prefix}.sets: debe ser un entero entre 1 y ${MAX_SETS}`);
+    }
+
+    const reps = isNonEmptyString(item?.reps) ? item.reps.trim() : '';
+    if (!reps || reps.length > MAX_REPS_LENGTH) {
+      errors.push(`${prefix}.reps: es obligatorio (máximo ${MAX_REPS_LENGTH} caracteres)`);
+    }
+
+    let restSec: number | null = null;
+    if (item?.restSec !== undefined && item?.restSec !== null) {
+      if (
+        Number.isInteger(item.restSec) &&
+        (item.restSec as number) >= 0 &&
+        (item.restSec as number) <= MAX_REST_SEC
+      ) {
+        restSec = item.restSec as number;
+      } else {
+        errors.push(`${prefix}.restSec: debe ser un entero entre 0 y ${MAX_REST_SEC}`);
+      }
+    }
+
+    let weightKg: number | null = null;
+    if (item?.weightKg !== undefined && item?.weightKg !== null) {
+      if (
+        typeof item.weightKg === 'number' &&
+        Number.isFinite(item.weightKg) &&
+        item.weightKg >= 0 &&
+        item.weightKg <= MAX_WEIGHT_KG
+      ) {
+        weightKg = item.weightKg;
+      } else {
+        errors.push(`${prefix}.weightKg: debe ser un número entre 0 y ${MAX_WEIGHT_KG}`);
+      }
+    }
+
+    const notes = parseOptionalNullableText(item?.notes, `${prefix}.notes`, MAX_NOTES_LENGTH, errors);
+
+    parsed.push({
+      exerciseExternalId,
+      order,
+      sets: Number.isInteger(sets) ? (sets as number) : 0,
+      reps,
+      restSec,
+      weightKg,
+      notes: notes ?? null,
+    });
+  });
+
+  return parsed;
+}
+
+function parseRoutineDays(rawDays: unknown, errors: string[]): RoutineDayInput[] {
+  if (!Array.isArray(rawDays) || rawDays.length === 0) {
+    errors.push('days: debe incluir al menos un día');
+    return [];
+  }
+
+  const seenOrders = new Set<number>();
+  const parsed: RoutineDayInput[] = [];
+
+  rawDays.forEach((raw, dayIndex) => {
+    const prefix = `days[${dayIndex}]`;
+    const item = raw as Record<string, unknown> | null | undefined;
+
+    const title = isNonEmptyString(item?.title) ? item.title.trim() : '';
+    if (!title || title.length > MAX_NAME_LENGTH) {
+      errors.push(`${prefix}.title: es obligatorio (máximo ${MAX_NAME_LENGTH} caracteres)`);
+    }
+
+    let order = dayIndex + 1;
+    if (item?.order !== undefined) {
+      if (Number.isInteger(item.order) && (item.order as number) >= 1) {
+        order = item.order as number;
+      } else {
+        errors.push(`${prefix}.order: debe ser un entero mayor o igual a 1`);
+      }
+    }
+    if (seenOrders.has(order)) {
+      errors.push(`${prefix}.order: orden de día duplicado (${order})`);
+    } else {
+      seenOrders.add(order);
+    }
+
+    let dayOfWeek: number | null = null;
+    if (item?.dayOfWeek !== undefined && item?.dayOfWeek !== null) {
+      if (isDayOfWeek(item.dayOfWeek)) {
+        dayOfWeek = item.dayOfWeek;
+      } else {
+        errors.push(`${prefix}.dayOfWeek: debe ser un número del 0 al 6`);
+      }
+    }
+
+    const exercises = parseRoutineExercises(item?.exercises, dayIndex, errors);
+
+    parsed.push({ order, dayOfWeek, title, exercises });
+  });
+
+  return parsed;
+}
+
+/** GET /api/trainer/routines?memberId=<uuid>&active=true|false */
+export class ListTrainerRoutinesQueryDto {
+  constructor(
+    public readonly memberId?: string,
+    public readonly active?: boolean,
+  ) {}
+
+  static fromQuery(query: Record<string, unknown>): ListTrainerRoutinesQueryDto {
+    const errors: string[] = [];
+    let memberId: string | undefined;
+    let active: boolean | undefined;
+
+    if (query.memberId !== undefined && query.memberId !== '') {
+      if (isUuid(query.memberId)) memberId = query.memberId;
+      else errors.push('memberId: debe ser un UUID válido');
+    }
+
+    if (query.active !== undefined && query.active !== '') {
+      if (query.active === 'true' || query.active === true) active = true;
+      else if (query.active === 'false' || query.active === false) active = false;
+      else errors.push('active: debe ser true o false');
+    }
+
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new ListTrainerRoutinesQueryDto(memberId, active);
+  }
+}
+
+/** POST /api/trainer/routines */
+export class CreateTrainerRoutineDto {
+  constructor(
+    public readonly memberId: string,
+    public readonly name: string,
+    public readonly description: string | null,
+    public readonly startDate: Date | undefined,
+    public readonly endDate: Date | null,
+    public readonly active: boolean,
+    public readonly days: RoutineDayInput[],
+  ) {}
+
+  static fromBody(body: any): CreateTrainerRoutineDto {
+    const errors: string[] = [];
+
+    const memberId = body?.memberId;
+    if (!isUuid(memberId)) errors.push('memberId: debe ser un UUID válido');
+
+    const name = isNonEmptyString(body?.name) ? body.name.trim() : '';
+    if (!name || name.length > MAX_NAME_LENGTH) {
+      errors.push(`name: es obligatorio (máximo ${MAX_NAME_LENGTH} caracteres)`);
+    }
+
+    const description =
+      parseOptionalNullableText(body?.description, 'description', MAX_DESCRIPTION_LENGTH, errors) ??
+      null;
+
+    let startDate: Date | undefined;
+    if (body?.startDate !== undefined && body?.startDate !== null && body?.startDate !== '') {
+      startDate = parseDateOnly(body.startDate) ?? undefined;
+      if (!startDate) errors.push('startDate: formato YYYY-MM-DD');
+    }
+
+    let endDate: Date | null = null;
+    if (body?.endDate !== undefined && body?.endDate !== null && body?.endDate !== '') {
+      const parsedEnd = parseDateOnly(body.endDate);
+      if (!parsedEnd) errors.push('endDate: formato YYYY-MM-DD');
+      else endDate = parsedEnd;
+    }
+
+    if (startDate && endDate && endDate < startDate) {
+      errors.push('endDate: no puede ser anterior a startDate');
+    }
+
+    let active = true;
+    if (body?.active !== undefined) {
+      if (typeof body.active === 'boolean') active = body.active;
+      else errors.push('active: debe ser booleano');
+    }
+
+    const days = parseRoutineDays(body?.days, errors);
+
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new CreateTrainerRoutineDto(memberId, name, description, startDate, endDate, active, days);
+  }
+}
+
+/** PUT /api/trainer/routines/:id */
+export class UpdateTrainerRoutineDto {
+  constructor(
+    public readonly name?: string,
+    public readonly description?: string | null,
+    public readonly startDate?: Date,
+    public readonly endDate?: Date | null,
+    public readonly active?: boolean,
+    public readonly days?: RoutineDayInput[],
+  ) {}
+
+  static fromBody(body: any): UpdateTrainerRoutineDto {
+    const errors: string[] = [];
+
+    let name: string | undefined;
+    if (body?.name !== undefined) {
+      const trimmed = isNonEmptyString(body.name) ? body.name.trim() : '';
+      if (!trimmed || trimmed.length > MAX_NAME_LENGTH) {
+        errors.push(`name: debe ser texto no vacío (máximo ${MAX_NAME_LENGTH} caracteres)`);
+      } else {
+        name = trimmed;
+      }
+    }
+
+    const description = parseOptionalNullableText(
+      body?.description,
+      'description',
+      MAX_DESCRIPTION_LENGTH,
+      errors,
+    );
+
+    let startDate: Date | undefined;
+    if (body?.startDate !== undefined) {
+      const parsed = parseDateOnly(body.startDate);
+      if (!parsed) errors.push('startDate: formato YYYY-MM-DD');
+      else startDate = parsed;
+    }
+
+    let endDate: Date | null | undefined;
+    if (body?.endDate !== undefined) {
+      if (body.endDate === null || body.endDate === '') {
+        endDate = null;
+      } else {
+        const parsed = parseDateOnly(body.endDate);
+        if (!parsed) errors.push('endDate: formato YYYY-MM-DD');
+        else endDate = parsed;
+      }
+    }
+
+    if (startDate && endDate && endDate < startDate) {
+      errors.push('endDate: no puede ser anterior a startDate');
+    }
+
+    let active: boolean | undefined;
+    if (body?.active !== undefined) {
+      if (typeof body.active === 'boolean') active = body.active;
+      else errors.push('active: debe ser booleano');
+    }
+
+    let days: RoutineDayInput[] | undefined;
+    if (body?.days !== undefined) {
+      days = parseRoutineDays(body.days, errors);
+    }
+
+    const hasAnyField =
+      body?.name !== undefined ||
+      body?.description !== undefined ||
+      body?.startDate !== undefined ||
+      body?.endDate !== undefined ||
+      body?.active !== undefined ||
+      body?.days !== undefined;
+
+    if (!hasAnyField) {
+      errors.push('Debe enviar al menos un campo para actualizar');
+    }
+
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new UpdateTrainerRoutineDto(name, description, startDate, endDate, active, days);
   }
 }
 
@@ -175,6 +522,32 @@ export class RoutineResponseDto {
       e.description,
       dateOnly(e.startDate),
       e.endDate ? dateOnly(e.endDate) : null,
+      e.days.map(RoutineDayResponseDto.fromEntity),
+    );
+  }
+}
+
+export class TrainerRoutineResponseDto {
+  constructor(
+    public readonly id: string,
+    public readonly memberId: string,
+    public readonly name: string,
+    public readonly description: string | null,
+    public readonly startDate: string,
+    public readonly endDate: string | null,
+    public readonly active: boolean,
+    public readonly days: RoutineDayResponseDto[],
+  ) {}
+
+  static fromEntity(e: RoutineWithDays): TrainerRoutineResponseDto {
+    return new TrainerRoutineResponseDto(
+      e.id,
+      e.memberId,
+      e.name,
+      e.description,
+      dateOnly(e.startDate),
+      e.endDate ? dateOnly(e.endDate) : null,
+      e.active,
       e.days.map(RoutineDayResponseDto.fromEntity),
     );
   }
