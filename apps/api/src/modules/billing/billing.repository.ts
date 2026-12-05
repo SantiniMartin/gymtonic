@@ -1,5 +1,14 @@
-import { InvoiceStatus, Prisma, Role, UserStatus, type Invoice } from '@prisma/client';
+import {
+  InvoiceStatus,
+  PaymentStatus,
+  Prisma,
+  Role,
+  UserStatus,
+  type Invoice,
+} from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
+import { auditRepository } from '../audit/audit.repository.js';
+import type { ManualPaymentMethod, PaymentWithInvoice } from './billing.dto.js';
 
 export interface ActiveMemberBillingInfo {
   userId: string;
@@ -73,6 +82,146 @@ export class BillingRepository {
     return prisma.invoice.findMany({
       where: { memberId },
       orderBy: [{ period: 'desc' }, { dueDate: 'desc' }],
+    });
+  }
+
+  // ──────────────────── Pagos manuales y reintegros ────────────────────
+
+  findInvoicesByIds(ids: string[]): Promise<Invoice[]> {
+    return prisma.invoice.findMany({
+      where: { id: { in: ids } },
+    });
+  }
+
+  findPaymentById(id: string): Promise<PaymentWithInvoice | null> {
+    return prisma.payment.findUnique({
+      where: { id },
+      include: {
+        invoice: {
+          select: { id: true, memberId: true, period: true, dueDate: true, status: true },
+        },
+      },
+    });
+  }
+
+  /**
+   * Registra en una única transacción el pago aprobado de una o varias cuotas,
+   * marca las cuotas como PAID y guarda el registro en AuditLog.
+   */
+  recordManualPayments(params: {
+    invoices: Invoice[];
+    method: ManualPaymentMethod;
+    notes: string | null;
+    actorId: string;
+    paidAt: Date;
+  }): Promise<PaymentWithInvoice[]> {
+    const { invoices, method, notes, actorId, paidAt } = params;
+
+    return prisma.$transaction(async (tx) => {
+      const created: PaymentWithInvoice[] = [];
+
+      for (const invoice of invoices) {
+        const updatedInvoice = await tx.invoice.update({
+          where: { id: invoice.id },
+          data: { status: InvoiceStatus.PAID, paidAt },
+          select: { id: true, memberId: true, period: true, dueDate: true, status: true },
+        });
+
+        const payment = await tx.payment.create({
+          data: {
+            invoiceId: invoice.id,
+            method,
+            status: PaymentStatus.APPROVED,
+            amount: invoice.amount,
+            registeredById: actorId,
+            ...(notes ? { rawPayload: { notes } } : {}),
+          },
+        });
+
+        await auditRepository.record(
+          {
+            actorId,
+            action: 'MANUAL_PAYMENT_RECORDED',
+            entity: 'Payment',
+            entityId: payment.id,
+            diff: {
+              before: { invoiceStatus: invoice.status },
+              after: {
+                invoiceId: invoice.id,
+                memberId: invoice.memberId,
+                period: invoice.period,
+                amount: invoice.amount.toNumber(),
+                method,
+                invoiceStatus: InvoiceStatus.PAID,
+                ...(notes ? { notes } : {}),
+              },
+            },
+          },
+          tx,
+        );
+
+        created.push({ ...payment, invoice: updatedInvoice });
+      }
+
+      return created;
+    });
+  }
+
+  /**
+   * Reintegra un pago aprobado y revierte la cuota asociada a PENDING u OVERDUE
+   * dentro de la misma transacción, con auditoría.
+   */
+  refundPayment(params: {
+    payment: PaymentWithInvoice;
+    newInvoiceStatus: InvoiceStatus;
+    reason: string | null;
+    actorId: string;
+    refundedAt: Date;
+  }): Promise<PaymentWithInvoice> {
+    const { payment, newInvoiceStatus, reason, actorId, refundedAt } = params;
+    const prevPayload =
+      payment.rawPayload && typeof payment.rawPayload === 'object' && !Array.isArray(payment.rawPayload)
+        ? (payment.rawPayload as Record<string, Prisma.InputJsonValue>)
+        : {};
+
+    return prisma.$transaction(async (tx) => {
+      const updatedInvoice = await tx.invoice.update({
+        where: { id: payment.invoiceId },
+        data: { status: newInvoiceStatus, paidAt: null },
+        select: { id: true, memberId: true, period: true, dueDate: true, status: true },
+      });
+
+      const updatedPayment = await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: PaymentStatus.REFUNDED,
+          rawPayload: {
+            ...prevPayload,
+            refundedAt: refundedAt.toISOString(),
+            ...(reason ? { refundReason: reason } : {}),
+          },
+        },
+      });
+
+      await auditRepository.record(
+        {
+          actorId,
+          action: 'PAYMENT_REFUNDED',
+          entity: 'Payment',
+          entityId: payment.id,
+          diff: {
+            before: { status: payment.status, invoiceStatus: payment.invoice.status },
+            after: {
+              status: PaymentStatus.REFUNDED,
+              invoiceStatus: newInvoiceStatus,
+              ...(reason ? { reason } : {}),
+            },
+          },
+        },
+        tx,
+      );
+
+      return { ...updatedPayment, invoice: updatedInvoice };
     });
   }
 }

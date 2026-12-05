@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
-import { adminBillingRouter, memberInvoicesRouter } from './modules/billing/billing.routes.js';
+import {
+  adminBillingRouter,
+  adminPaymentsRouter,
+  memberInvoicesRouter,
+} from './modules/billing/billing.routes.js';
 import { exercisesRouter } from './modules/exercises/exercises.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { memberOnboardingRouter, memberTrainerRouter } from './modules/members/members.routes.js';
@@ -28,6 +32,7 @@ apiRouter.use('/trainers', trainersRouter);
 apiRouter.use('/exercises', exercisesRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/admin/billing', adminBillingRouter);
+apiRouter.use('/admin/payments', adminPaymentsRouter);
 apiRouter.use('/admin/users', usersRouter);
 apiRouter.use('/admin/members', adminMembersQrRouter);
 apiRouter.use('/trainer/students', trainerStudentsRouter);
