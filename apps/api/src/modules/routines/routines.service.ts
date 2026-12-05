@@ -1,12 +1,18 @@
 import { Prisma } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
+import { exerciseService } from '../exercises/exercises.service.js';
 import {
   CreateRoutineCheckDto,
+  CreateTrainerRoutineDto,
   groupHistory,
   HistoryQueryDto,
+  ListTrainerRoutinesQueryDto,
   RoutineCheckResponseDto,
   RoutineResponseDto,
+  TrainerRoutineResponseDto,
+  UpdateTrainerRoutineDto,
   type HistoryDateGroup,
+  type RoutineDayInput,
 } from './routines.dto.js';
 import { routineRepository } from './routines.repository.js';
 
@@ -96,6 +102,100 @@ export class RoutineService {
       to: query.to,
     });
     return groupHistory(checks);
+  }
+
+  // ────────────────────────── Entrenador ──────────────────────────
+
+  /** Garantiza que todos los ejercicios referenciados existan en ExerciseCache antes de guardar. */
+  private async ensureExercisesCached(days: RoutineDayInput[]): Promise<void> {
+    const uniqueIds = new Set<string>();
+    for (const day of days) {
+      for (const ex of day.exercises) {
+        uniqueIds.add(ex.exerciseExternalId);
+      }
+    }
+    for (const externalId of uniqueIds) {
+      await exerciseService.getById(externalId);
+    }
+  }
+
+  async listForTrainer(
+    trainerId: string,
+    query: ListTrainerRoutinesQueryDto,
+  ): Promise<TrainerRoutineResponseDto[]> {
+    const routines = await routineRepository.findByTrainer({
+      trainerId,
+      memberId: query.memberId,
+      active: query.active,
+    });
+    return routines.map(TrainerRoutineResponseDto.fromEntity);
+  }
+
+  async getForTrainer(trainerId: string, id: string): Promise<TrainerRoutineResponseDto> {
+    const routine = await routineRepository.findOwnedByTrainer(id, trainerId);
+    if (!routine) throw HttpError.notFound('Rutina no encontrada');
+    return TrainerRoutineResponseDto.fromEntity(routine);
+  }
+
+  async createForTrainer(
+    trainerId: string,
+    dto: CreateTrainerRoutineDto,
+  ): Promise<TrainerRoutineResponseDto> {
+    const member = await routineRepository.findMemberForAssignment(dto.memberId);
+    if (!member) throw HttpError.notFound('Alumno no encontrado');
+    if (member.trainerId !== trainerId) {
+      throw HttpError.forbidden('Solo podés asignar rutinas a tus propios alumnos');
+    }
+
+    await this.ensureExercisesCached(dto.days);
+
+    const routine = await routineRepository.createForTrainer({
+      trainerId,
+      memberId: dto.memberId,
+      name: dto.name,
+      description: dto.description,
+      startDate: dto.startDate,
+      endDate: dto.endDate,
+      active: dto.active,
+      days: dto.days,
+    });
+    return TrainerRoutineResponseDto.fromEntity(routine);
+  }
+
+  async updateForTrainer(
+    trainerId: string,
+    id: string,
+    dto: UpdateTrainerRoutineDto,
+  ): Promise<TrainerRoutineResponseDto> {
+    const current = await routineRepository.findOwnedByTrainer(id, trainerId);
+    if (!current) throw HttpError.notFound('Rutina no encontrada');
+
+    const effectiveStartDate = dto.startDate ?? current.startDate;
+    const effectiveEndDate = dto.endDate !== undefined ? dto.endDate : current.endDate;
+    if (effectiveEndDate && effectiveEndDate < effectiveStartDate) {
+      throw HttpError.validation(['endDate: no puede ser anterior a startDate']);
+    }
+
+    if (dto.days) {
+      await this.ensureExercisesCached(dto.days);
+    }
+
+    const updated = await routineRepository.updateForTrainer(id, {
+      name: dto.name,
+      description: dto.description,
+      startDate: dto.startDate,
+      endDate: dto.endDate,
+      active: dto.active,
+      days: dto.days,
+    });
+    return TrainerRoutineResponseDto.fromEntity(updated);
+  }
+
+  async deleteForTrainer(trainerId: string, id: string): Promise<void> {
+    const current = await routineRepository.findOwnedByTrainer(id, trainerId);
+    if (!current) throw HttpError.notFound('Rutina no encontrada');
+
+    await routineRepository.deleteById(id);
   }
 }
 
