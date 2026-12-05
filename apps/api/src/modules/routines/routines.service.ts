@@ -33,6 +33,20 @@ export class RoutineService {
     return RoutineResponseDto.fromEntity(routine);
   }
 
+    /** Rutina del alumno lista para el PDF. Si no existe o es de otro alumno: 404. */
+  async getPdfForMember(memberId: string, id: string) {
+    const routine = await routineRepository.findOwnedForPdf(id, memberId);
+    if (!routine) throw HttpError.notFound('Rutina no encontrada');
+    return routine;
+  }
+
+  /** Rutina del entrenador lista para el PDF. Si no existe o es de otro entrenador: 404. */
+  async getPdfForTrainer(trainerId: string, id: string) {
+    const routine = await routineRepository.findOfTrainerForPdf(id, trainerId);
+    if (!routine) throw HttpError.notFound('Rutina no encontrada');
+    return routine;
+  }
+
   async createCheck(memberId: string, dto: CreateRoutineCheckDto): Promise<CreateCheckResult> {
     // Idempotencia: el mismo clientId devuelve el check que ya existe.
     if (dto.clientId) {
