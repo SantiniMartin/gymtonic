@@ -22,8 +22,15 @@ const checkInclude = {
   routineExercise: { include: { exercise: true } },
 } satisfies Prisma.RoutineCheckInclude;
 
+const pdfInclude = {
+  ...routineInclude,
+  member: { include: { user: { select: { firstName: true, lastName: true } } } },
+  trainer: { include: { user: { select: { firstName: true, lastName: true } } } },
+} satisfies Prisma.RoutineInclude;
+
 export type RoutineWithDays = Prisma.RoutineGetPayload<{ include: typeof routineInclude }>;
 export type CheckWithRelations = Prisma.RoutineCheckGetPayload<{ include: typeof checkInclude }>;
+export type RoutineForPdf = Prisma.RoutineGetPayload<{ include: typeof pdfInclude }>;
 
 export interface CreateCheckData {
   memberId: string;
@@ -51,6 +58,22 @@ export class RoutineRepository {
     return prisma.routine.findFirst({
       where: { id, memberId },
       include: routineInclude,
+    });
+  }
+
+  /** Rutina del alumno con los nombres de alumno y entrenador (para el PDF). */
+  findOwnedForPdf(id: string, memberId: string): Promise<RoutineForPdf | null> {
+    return prisma.routine.findFirst({
+      where: { id, memberId },
+      include: pdfInclude,
+    });
+  }
+
+  /** Rutina armada por el entrenador, con los nombres de alumno y entrenador (para el PDF). */
+  findOfTrainerForPdf(id: string, trainerId: string): Promise<RoutineForPdf | null> {
+    return prisma.routine.findFirst({
+      where: { id, trainerId },
+      include: pdfInclude,
     });
   }
 

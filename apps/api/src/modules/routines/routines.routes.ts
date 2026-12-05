@@ -16,6 +16,7 @@ routinesRouter.get('/', routineController.list);
 routinesRouter.post('/checks', routineController.createCheck);
 routinesRouter.delete('/checks/:id', routineController.deleteCheck);
 routinesRouter.get('/:id', routineController.getById);
+routinesRouter.get('/:id/pdf', routineController.memberPdf);
 
 // /api/me/history
 export const historyRouter = Router();
@@ -23,3 +24,11 @@ export const historyRouter = Router();
 historyRouter.use(requireAuth, requireRole(Role.MEMBER), requireOnboarding);
 
 historyRouter.get('/', routineController.history);
+
+// /api/trainer/routines
+export const trainerRoutinesRouter = Router();
+
+// El entrenador solo accede a las rutinas que armó él.
+trainerRoutinesRouter.use(requireAuth, requireRole(Role.TRAINER));
+
+trainerRoutinesRouter.get('/:id/pdf', routineController.trainerPdf);
