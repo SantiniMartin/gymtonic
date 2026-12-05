@@ -27,8 +27,8 @@ Login, tokens, roles y ABM de usuarios.
 | Issue                                                    | Tarea                                      | Labels                         | Estado       |
 | -------------------------------------------------------- | ------------------------------------------ | ------------------------------ | ------------ |
 | [#3](https://github.com/SantiniMartin/gymtonic/issues/3) | Autenticación con JWT y refresh tokens     | `backend` `auth`               | ✅ Hecho     |
-| [#4](https://github.com/SantiniMartin/gymtonic/issues/4) | Middlewares de autenticación y RBAC        | `backend` `auth`               | ⬜ Pendiente |
-| [#5](https://github.com/SantiniMartin/gymtonic/issues/5) | Recuperación y cambio de contraseña        | `backend` `auth` `integración` | ⬜ Pendiente |
+| [#4](https://github.com/SantiniMartin/gymtonic/issues/4) | Middlewares de autenticación y RBAC        | `backend` `auth`               | ✅ Hecho |
+| [#5](https://github.com/SantiniMartin/gymtonic/issues/5) | Recuperación y cambio de contraseña        | `backend` `auth` `integración` | ✅ Hecho |
 | [#6](https://github.com/SantiniMartin/gymtonic/issues/6) | ABM de usuarios y gestión de roles (admin) | `backend` `admin` `auth`       | ⬜ Pendiente |
 | [#7](https://github.com/SantiniMartin/gymtonic/issues/7) | Auditoría de acciones administrativas      | `backend` `admin`              | ⬜ Pendiente |
 
@@ -38,8 +38,8 @@ Horarios ABM y elección de entrenador.
 
 | Issue                                                      | Tarea                                          | Labels                          | Estado       |
 | ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | ------------ |
-| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ⬜ Pendiente |
-| [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ⬜ Pendiente |
+| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ✅ Hecho     |
+| [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ✅ Hecho |
 | [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ⬜ Pendiente |
 
 ## Fase 4 · ExerciseDB y rutinas
@@ -48,11 +48,11 @@ Proxy/caché de ExerciseDB, rutinas, checks, historial y PDF.
 
 | Issue                                                      | Tarea                                       | Labels                  | Estado       |
 | ---------------------------------------------------------- | ------------------------------------------- | ----------------------- | ------------ |
-| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ⬜ Pendiente |
+| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ✅ Hecho     |
 | [#12](https://github.com/SantiniMartin/gymtonic/issues/12) | CRUD de rutinas personalizadas (entrenador) | `backend` `entrenador`  | ⬜ Pendiente |
 | [#13](https://github.com/SantiniMartin/gymtonic/issues/13) | Rutinas del alumno: ver, check e historial  | `backend` `alumno`      | ⬜ Pendiente |
 | [#14](https://github.com/SantiniMartin/gymtonic/issues/14) | Descargar rutina en PDF                     | `backend` `alumno`      | ⬜ Pendiente |
-| [#15](https://github.com/SantiniMartin/gymtonic/issues/15) | Lista y detalle de alumnos del entrenador   | `backend` `entrenador`  | ⬜ Pendiente |
+| [#15](https://github.com/SantiniMartin/gymtonic/issues/15) | Lista y detalle de alumnos del entrenador   | `backend` `entrenador`  | ✅ Hecho |
 
 ## Fase 5 · Progreso
 
@@ -60,7 +60,7 @@ Línea de progreso del alumno (peso, edad, altura).
 
 | Issue                                                      | Tarea                        | Labels             | Estado       |
 | ---------------------------------------------------------- | ---------------------------- | ------------------ | ------------ |
-| [#16](https://github.com/SantiniMartin/gymtonic/issues/16) | Línea de progreso del alumno | `backend` `alumno` | ⬜ Pendiente |
+| [#16](https://github.com/SantiniMartin/gymtonic/issues/16) | Línea de progreso del alumno | `backend` `alumno` | ✅ Hecho |
 
 ## Fase 6 · Facturación y pagos
 

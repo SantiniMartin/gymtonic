@@ -5,22 +5,34 @@ import { isUuid } from '../../lib/validators.js';
 
 // ───────────────────────── DTOs de entrada ─────────────────────────
 
-/** GET /api/trainers?search=&page=&pageSize= */
+/** GET /api/trainers?search=&compatibleWithMySchedule=&page=&pageSize= */
 export class ListTrainersQueryDto {
   constructor(
     public readonly search: string | undefined,
     public readonly pagination: PaginationDto,
+    public readonly compatibleWithMySchedule: boolean = false,
   ) {}
 
   static fromQuery(query: Record<string, unknown>): ListTrainersQueryDto {
     const search = typeof query.search === 'string' ? query.search.trim() : undefined;
+
+    const compatible = query.compatibleWithMySchedule;
+    if (
+      compatible !== undefined &&
+      compatible !== '' &&
+      compatible !== 'true' &&
+      compatible !== 'false'
+    ) {
+      throw HttpError.validation(['compatibleWithMySchedule: debe ser true o false']);
+    }
+
     // PaginationDto valida page y pageSize (lanza 400 si son inválidos)
     const pagination = PaginationDto.fromQuery(query);
-    return new ListTrainersQueryDto(search || undefined, pagination);
+    return new ListTrainersQueryDto(search || undefined, pagination, compatible === 'true');
   }
 }
 
-/** Parámetro :id de la URL. */
+/** Parámetro :id de la ruta /api/trainers/:id */
 export class TrainerIdParamsDto {
   constructor(public readonly id: string) {}
 
