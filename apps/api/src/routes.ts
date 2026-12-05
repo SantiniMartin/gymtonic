@@ -1,9 +1,38 @@
 import { Router } from 'express';
+import { auditRouter } from './modules/audit/audit.routes.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { exercisesRouter } from './modules/exercises/exercises.routes.js';
+import { passwordRouter } from './modules/password/password.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
+import { schedulesRouter } from './modules/schedules/schedules.routes.js';
+import {
+  memberOnboardingRouter,
+  memberTrainerRouter,
+} from './modules/members/members.routes.js';
+import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
+import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
+import { historyRouter, routinesRouter, trainerRoutinesRouter,
+} from './modules/routines/routines.routes.js';
+import { adminMembersQrRouter, memberQrRouter } from './modules/qr/qr.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
+apiRouter.use('/auth', authRouter);
+apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
+apiRouter.use('/exercises', exercisesRouter);
+apiRouter.use('/admin/audit-logs', auditRouter);
+apiRouter.use('/admin/members', adminMembersQrRouter);
+apiRouter.use('/trainer/students', trainerStudentsRouter);
+apiRouter.use('/me/onboarding', memberOnboardingRouter);
+apiRouter.use('/me/schedules', schedulesRouter);
+apiRouter.use('/me/progress', progressRouter);
+apiRouter.use('/me/profile', profileRouter);
+apiRouter.use('/me/trainer', memberTrainerRouter);
+apiRouter.use('/me/routines', routinesRouter);
+apiRouter.use('/me/history', historyRouter);
+apiRouter.use('/me/qr', memberQrRouter);
+apiRouter.use('/trainer/routines', trainerRoutinesRouter);

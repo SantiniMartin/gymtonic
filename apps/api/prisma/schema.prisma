@@ -87,6 +87,7 @@ model User {
   trainerProfile    TrainerProfile?
   students          MemberProfile[]    @relation("TrainerStudents")
   refreshTokens     RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
   auditLogs         AuditLog[]
@@ -96,12 +97,30 @@ model User {
   @@index([role, status])
 }
 
+/// Refresh token persistido como hash SHA-256 (nunca en claro).
+/// Cada login abre una familia; cada refresh rota el token dentro de la misma familia.
+/// Si se presenta un token ya revocado (reutilización), se revoca la familia entera.
 model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model PasswordResetToken {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
   tokenHash String    @unique
   expiresAt DateTime
-  revokedAt DateTime?
+  usedAt    DateTime?
   createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -279,12 +298,14 @@ model RoutineCheck {
   routineDayId      String   @db.Uuid
   routineExerciseId String?  @db.Uuid
   completedAt       DateTime @default(now())
+  clientId          String?  @db.VarChar(64)
 
   member          MemberProfile    @relation(fields: [memberId], references: [userId], onDelete: Cascade)
   routineDay      RoutineDay       @relation(fields: [routineDayId], references: [id], onDelete: Cascade)
   routineExercise RoutineExercise? @relation(fields: [routineExerciseId], references: [id], onDelete: Cascade)
 
   @@index([memberId, completedAt])
+  @@unique([memberId, clientId])
 }
 
 // ─────────────────────────── Facturación ─────────────────────────────
