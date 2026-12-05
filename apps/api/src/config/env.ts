@@ -47,4 +47,7 @@ export const env = {
   SMTP_FROM: optional('SMTP_FROM', 'Gym Tonic <no-reply@gymtonic.local>'),
   WEB_BASE_URL: optional('WEB_BASE_URL', 'http://localhost:5173'),
   EXERCISEDB_BASE_URL: optional('EXERCISEDB_BASE_URL', 'https://www.exercisedb.dev/api/v1'),
+
+  BILLING_JOB_ENABLED: optional('BILLING_JOB_ENABLED', 'true') !== 'false',
+  BILLING_JOB_HOUR_UTC: Number(optional('BILLING_JOB_HOUR_UTC', '3')),
 };
