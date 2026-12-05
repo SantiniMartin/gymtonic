@@ -3,6 +3,7 @@ import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import {
   adminBillingRouter,
+  adminMembersBillingRouter,
   adminPaymentsRouter,
   memberInvoicesRouter,
 } from './modules/billing/billing.routes.js';
@@ -34,6 +35,7 @@ apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/admin/billing', adminBillingRouter);
 apiRouter.use('/admin/payments', adminPaymentsRouter);
 apiRouter.use('/admin/users', usersRouter);
+apiRouter.use('/admin/members', adminMembersBillingRouter);
 apiRouter.use('/admin/members', adminMembersQrRouter);
 apiRouter.use('/trainer/students', trainerStudentsRouter);
 apiRouter.use('/me/onboarding', memberOnboardingRouter);

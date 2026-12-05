@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import {
   CreateManualPaymentDto,
+  ListMembersPaymentStatusQueryDto,
+  MemberAccountParamsDto,
   PaymentIdParamsDto,
   RefundPaymentDto,
   RunBillingJobDto,
@@ -29,6 +31,18 @@ export class BillingController {
     const { id } = PaymentIdParamsDto.fromParams(req.params);
     const dto = RefundPaymentDto.fromBody(req.body);
     const result = await billingService.refundPayment(req.user!.id, id, dto);
+    res.json(result);
+  };
+
+  listMembersPaymentStatus = async (req: Request, res: Response) => {
+    const query = ListMembersPaymentStatusQueryDto.fromQuery(req.query);
+    const result = await billingService.listMembersPaymentStatus(query);
+    res.json(result);
+  };
+
+  getMemberAccount = async (req: Request, res: Response) => {
+    const { id } = MemberAccountParamsDto.fromParams(req.params);
+    const result = await billingService.getMemberAccount(id);
     res.json(result);
   };
 }
