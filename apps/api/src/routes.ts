@@ -13,6 +13,7 @@ import {
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
 import { historyRouter, routinesRouter } from './modules/routines/routines.routes.js';
+import { adminPricesRouter, pricesRouter } from './modules/prices/prices.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -32,3 +33,5 @@ apiRouter.use('/me/profile', profileRouter);
 apiRouter.use('/me/trainer', memberTrainerRouter);
 apiRouter.use('/me/routines', routinesRouter);
 apiRouter.use('/me/history', historyRouter);
+apiRouter.use('/admin/prices', adminPricesRouter);
+apiRouter.use('/prices', pricesRouter);
