@@ -20,6 +20,7 @@ import {
   trainerRoutinesRouter,
 } from './modules/routines/routines.routes.js';
 import { schedulesRouter } from './modules/schedules/schedules.routes.js';
+import { adminShiftsRouter, trainerShiftsRouter } from './modules/shifts/shifts.routes.js';
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -50,3 +51,5 @@ apiRouter.use('/me/invoices', memberInvoicesRouter);
 apiRouter.use('/me/qr', memberQrRouter);
 apiRouter.use('/trainer/routines', trainerRoutinesRouter);
 apiRouter.use('/trainer', payrollRouter);
+apiRouter.use('/trainer/shifts', trainerShiftsRouter);
+apiRouter.use('/admin/shifts', adminShiftsRouter);
