@@ -1,9 +1,15 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './db/prisma.js';
+import { startBillingJobScheduler } from './jobs/billing.job.js';
 import { logger } from './lib/logger.js';
 
 const app = createApp();
+
+const billingJob =
+  env.NODE_ENV !== 'test' && env.BILLING_JOB_ENABLED
+    ? startBillingJobScheduler(env.BILLING_JOB_HOUR_UTC)
+    : null;
 
 const server = app.listen(env.PORT, () => {
   logger.info(`🏋️  API de Gym Tonic escuchando en http://localhost:${env.PORT}/api`);
@@ -11,6 +17,7 @@ const server = app.listen(env.PORT, () => {
 
 async function shutdown(signal: string) {
   logger.info(`${signal} recibido, cerrando servidor...`);
+  billingJob?.stop();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

@@ -1,0 +1,36 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const isCI = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  workers: isCI ? 1 : undefined,
+  reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'on-first-retry',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
+  webServer: [
+    {
+      command: 'pnpm --filter @gymtonic/api dev',
+      url: 'http://localhost:4000/api/health/ready',
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+    {
+      command: 'pnpm --filter @gymtonic/web dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+  ],
+});
