@@ -50,4 +50,7 @@ export const env = {
 
   BILLING_JOB_ENABLED: optional('BILLING_JOB_ENABLED', 'true') !== 'false',
   BILLING_JOB_HOUR_UTC: Number(optional('BILLING_JOB_HOUR_UTC', '3')),
+  NOTICES_JOB_ENABLED: optional('NOTICES_JOB_ENABLED', 'true') !== 'false',
+  NOTICES_JOB_HOUR: Number(optional('NOTICES_JOB_HOUR', '9')),
+  GYM_TIMEZONE: optional('GYM_TIMEZONE', 'America/Argentina/Buenos_Aires'),
 };
