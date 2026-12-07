@@ -193,7 +193,12 @@ function parseRoutineExercises(
       }
     }
 
-    const notes = parseOptionalNullableText(item?.notes, `${prefix}.notes`, MAX_NOTES_LENGTH, errors);
+    const notes = parseOptionalNullableText(
+      item?.notes,
+      `${prefix}.notes`,
+      MAX_NOTES_LENGTH,
+      errors,
+    );
 
     parsed.push({
       exerciseExternalId,
@@ -339,7 +344,15 @@ export class CreateTrainerRoutineDto {
     const days = parseRoutineDays(body?.days, errors);
 
     if (errors.length > 0) throw HttpError.validation(errors);
-    return new CreateTrainerRoutineDto(memberId, name, description, startDate, endDate, active, days);
+    return new CreateTrainerRoutineDto(
+      memberId,
+      name,
+      description,
+      startDate,
+      endDate,
+      active,
+      days,
+    );
   }
 }
 

@@ -1,10 +1,7 @@
 import { AccessResult, InvoiceStatus, UserStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../../../src/lib/http-error.js';
-import {
-  ListAccessLogsQueryDto,
-  ScanQrDto,
-} from '../../../../src/modules/access/access.dto.js';
+import { ListAccessLogsQueryDto, ScanQrDto } from '../../../../src/modules/access/access.dto.js';
 import { accessRepository } from '../../../../src/modules/access/access.repository.js';
 import { accessService } from '../../../../src/modules/access/access.service.js';
 import { qrService } from '../../../../src/modules/qr/qr.service.js';

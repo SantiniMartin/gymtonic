@@ -191,7 +191,9 @@ describe('GET /api/me/routines', () => {
 
 describe('GET /api/me/routines/:id', () => {
   it('con un id inválido responde 400', async () => {
-    const res = await request(app).get('/api/me/routines/no-es-uuid').set('Authorization', bearer());
+    const res = await request(app)
+      .get('/api/me/routines/no-es-uuid')
+      .set('Authorization', bearer());
 
     expect(res.status).toBe(400);
     expect(routineRepository.findOwned).not.toHaveBeenCalled();

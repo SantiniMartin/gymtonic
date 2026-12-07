@@ -183,7 +183,9 @@ export class BillingRepository {
   }): Promise<PaymentWithInvoice> {
     const { payment, newInvoiceStatus, reason, actorId, refundedAt } = params;
     const prevPayload =
-      payment.rawPayload && typeof payment.rawPayload === 'object' && !Array.isArray(payment.rawPayload)
+      payment.rawPayload &&
+      typeof payment.rawPayload === 'object' &&
+      !Array.isArray(payment.rawPayload)
         ? (payment.rawPayload as Record<string, Prisma.InputJsonValue>)
         : {};
 

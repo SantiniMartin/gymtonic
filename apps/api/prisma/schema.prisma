@@ -1,5 +1,4 @@
 // Modelo de datos de Gym Tonic.
-// Los enums deben mantenerse sincronizados con packages/shared/src/enums.ts
 
 generator client {
   provider = "prisma-client-js"

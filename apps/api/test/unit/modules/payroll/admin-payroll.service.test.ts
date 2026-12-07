@@ -81,9 +81,21 @@ describe('DTOs de nómina admin', () => {
 describe('PayrollService (admin)', () => {
   it('generateForPeriod genera nuevas, actualiza PENDING y NO recalcula PAID', async () => {
     vi.mocked(payrollRepository.findActiveTrainersWithRates).mockResolvedValue([
-      { userId: TRAINER_1, hourlyRate: new Prisma.Decimal(5000), perStudentRate: new Prisma.Decimal(10000) },
-      { userId: TRAINER_2, hourlyRate: new Prisma.Decimal(4000), perStudentRate: new Prisma.Decimal(8000) },
-      { userId: TRAINER_3, hourlyRate: new Prisma.Decimal(6000), perStudentRate: new Prisma.Decimal(12000) },
+      {
+        userId: TRAINER_1,
+        hourlyRate: new Prisma.Decimal(5000),
+        perStudentRate: new Prisma.Decimal(10000),
+      },
+      {
+        userId: TRAINER_2,
+        hourlyRate: new Prisma.Decimal(4000),
+        perStudentRate: new Prisma.Decimal(8000),
+      },
+      {
+        userId: TRAINER_3,
+        hourlyRate: new Prisma.Decimal(6000),
+        perStudentRate: new Prisma.Decimal(12000),
+      },
     ]);
 
     const paidExisting = makePayroll(TRAINER_1, PayrollStatus.PAID, 'p-paid');
@@ -91,7 +103,11 @@ describe('PayrollService (admin)', () => {
 
     vi.mocked(payrollRepository.findByPeriod)
       .mockResolvedValueOnce([paidExisting, pendingExisting])
-      .mockResolvedValueOnce([paidExisting, pendingExisting, makePayroll(TRAINER_3, PayrollStatus.PENDING, 'p-new')]);
+      .mockResolvedValueOnce([
+        paidExisting,
+        pendingExisting,
+        makePayroll(TRAINER_3, PayrollStatus.PENDING, 'p-new'),
+      ]);
 
     vi.mocked(payrollRepository.sumWorkedMinutes).mockResolvedValue(600);
     vi.mocked(payrollRepository.countActiveStudents).mockResolvedValue(2);

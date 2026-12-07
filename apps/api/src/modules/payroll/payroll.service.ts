@@ -100,7 +100,11 @@ export class PayrollService {
   }
 
   /** Marca una nómina como pagada, notifica al entrenador y audita. Pagar dos veces → 409. */
-  async payPayroll(actorId: string, id: string, now: Date = new Date()): Promise<AdminPayrollItemDto> {
+  async payPayroll(
+    actorId: string,
+    id: string,
+    now: Date = new Date(),
+  ): Promise<AdminPayrollItemDto> {
     const payroll = await payrollRepository.findById(id);
     if (!payroll) throw HttpError.notFound('Nómina no encontrada');
     if (payroll.status === PayrollStatus.PAID) {

@@ -28,7 +28,7 @@ export class TrainerRepository {
     trainerProfile: { include: { availability: { orderBy: { dayOfWeek: 'asc' } } } },
   } satisfies Prisma.UserInclude;
 
-    async findActive(options: {
+  async findActive(options: {
     search?: string;
     skip?: number;
     take?: number;

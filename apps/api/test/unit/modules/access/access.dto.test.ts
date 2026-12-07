@@ -1,10 +1,7 @@
 import { AccessResult } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { HttpError } from '../../../../src/lib/http-error.js';
-import {
-  ListAccessLogsQueryDto,
-  ScanQrDto,
-} from '../../../../src/modules/access/access.dto.js';
+import { ListAccessLogsQueryDto, ScanQrDto } from '../../../../src/modules/access/access.dto.js';
 
 const MEMBER_ID = '11111111-1111-4111-8111-111111111111';
 
