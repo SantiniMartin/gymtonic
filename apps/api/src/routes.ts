@@ -13,6 +13,7 @@ import { memberOnboardingRouter, memberTrainerRouter } from './modules/members/m
 import { passwordRouter } from './modules/password/password.routes.js';
 import { payrollRouter } from './modules/payroll/payroll.routes.js';
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
+import { adminPricesRouter, pricesRouter } from './modules/prices/prices.routes.js';
 import { adminMembersQrRouter, memberQrRouter } from './modules/qr/qr.routes.js';
 import {
   historyRouter,
@@ -24,6 +25,7 @@ import { adminShiftsRouter, trainerShiftsRouter } from './modules/shifts/shifts.
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
+
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -47,6 +49,8 @@ apiRouter.use('/me/profile', profileRouter);
 apiRouter.use('/me/trainer', memberTrainerRouter);
 apiRouter.use('/me/routines', routinesRouter);
 apiRouter.use('/me/history', historyRouter);
+apiRouter.use('/admin/prices', adminPricesRouter);
+apiRouter.use('/prices', pricesRouter);
 apiRouter.use('/me/invoices', memberInvoicesRouter);
 apiRouter.use('/me/qr', memberQrRouter);
 apiRouter.use('/trainer/routines', trainerRoutinesRouter);
