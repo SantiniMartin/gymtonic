@@ -31,3 +31,16 @@ export const memberInvoicesRouter = Router();
 memberInvoicesRouter.use(requireAuth, requireRole(Role.MEMBER), requireOnboarding);
 
 memberInvoicesRouter.get('/', billingController.listMine);
+
+// /api/billing
+export const billingRouter = Router();
+
+billingRouter.post(
+  '/invoices/:id/checkout',
+  requireAuth,
+  requireRole(Role.MEMBER),
+  requireOnboarding,
+  billingController.createCheckout,
+);
+// Webhook autenticado mediante firma HMAC en `x-signature` (no lleva JWT de usuario).
+billingRouter.post('/webhooks/mercadopago', billingController.mercadopagoWebhook);
