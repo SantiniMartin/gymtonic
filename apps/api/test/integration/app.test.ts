@@ -26,7 +26,7 @@ describe('app', () => {
     expect(res.status).toBe(400);
   });
 
-      it('responde 400 con los errores del DTO', async () => {
+  it('responde 400 con los errores del DTO', async () => {
     const token = signAccessToken({ id: '33333333-3333-4333-8333-333333333333', role: 'MEMBER' });
     const res = await request(app)
       .get('/api/trainers?page=0&pageSize=0')

@@ -91,13 +91,13 @@ Contraseña de todos: `Gymtonic123`
 ## Avance
 
 - [x] Fase 1: monorepo, Docker Compose, ESLint/Prettier, schema de Prisma y seed
-- [ ] Fase 2: auth, RBAC y ABM de usuarios
-- [ ] Fase 3: onboarding del alumno (horarios y entrenador)
-- [ ] Fase 4: ExerciseDB y rutinas
-- [ ] Fase 5: progreso
-- [ ] Fase 6: facturación y pagos
-- [ ] Fase 7: acceso por QR y notificaciones
-- [ ] Fase 8: fichaje y nómina de entrenadores
+- [x] Fase 2: auth, RBAC, auditoría y ABM de usuarios
+- [x] Fase 3: onboarding del alumno (horarios y entrenador)
+- [x] Fase 4: ExerciseDB y rutinas (alumno, entrenador, historial y PDF)
+- [x] Fase 5: progreso
+- [x] Fase 6: facturación y pagos
+- [ ] Fase 7: acceso por QR y notificaciones _(falta `#24`)_
+- [x] Fase 8: fichaje y nómina de entrenadores
 - [ ] Fase 9: dashboard y exportación a Excel
 - [ ] Fase 10: PWA
-- [ ] Fase 11: tests e2e, Swagger, CI y deploy
+- [ ] Fase 11: tests e2e, Swagger, CI y deploy _(CI `#35` y deploy Azure `#36` hechos)_

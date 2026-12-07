@@ -41,7 +41,7 @@ export class RoutineController {
     res.json(history);
   };
 
-    private sendPdf = async (res: Response, routine: Parameters<typeof writeRoutinePdf>[0]) => {
+  private sendPdf = async (res: Response, routine: Parameters<typeof writeRoutinePdf>[0]) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${routinePdfFileName(routine)}"`);
     res.setHeader('Cache-Control', 'private, no-store');

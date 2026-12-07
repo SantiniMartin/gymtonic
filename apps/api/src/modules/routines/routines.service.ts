@@ -39,7 +39,7 @@ export class RoutineService {
     return RoutineResponseDto.fromEntity(routine);
   }
 
-    /** Rutina del alumno lista para el PDF. Si no existe o es de otro alumno: 404. */
+  /** Rutina del alumno lista para el PDF. Si no existe o es de otro alumno: 404. */
   async getPdfForMember(memberId: string, id: string) {
     const routine = await routineRepository.findOwnedForPdf(id, memberId);
     if (!routine) throw HttpError.notFound('Rutina no encontrada');

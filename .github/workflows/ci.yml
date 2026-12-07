@@ -31,6 +31,9 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      - name: Verificar formato (Prettier)
+        run: pnpm format:check
+
       - name: Lint (ESLint)
         run: pnpm lint
 

@@ -118,9 +118,7 @@ describe('GET /api/me/invoices', () => {
   });
 
   it.each(['ADMIN', 'TRAINER'] as const)('con rol %s responde 403', async (role) => {
-    const res = await request(app)
-      .get('/api/me/invoices')
-      .set('Authorization', bearer(role));
+    const res = await request(app).get('/api/me/invoices').set('Authorization', bearer(role));
     expect(res.status).toBe(403);
   });
 
@@ -129,9 +127,7 @@ describe('GET /api/me/invoices', () => {
       onboardingCompleted: false,
     });
 
-    const res = await request(app)
-      .get('/api/me/invoices')
-      .set('Authorization', bearer('MEMBER'));
+    const res = await request(app).get('/api/me/invoices').set('Authorization', bearer('MEMBER'));
     expect(res.status).toBe(403);
   });
 
@@ -150,9 +146,7 @@ describe('GET /api/me/invoices', () => {
       },
     ]);
 
-    const res = await request(app)
-      .get('/api/me/invoices')
-      .set('Authorization', bearer('MEMBER'));
+    const res = await request(app).get('/api/me/invoices').set('Authorization', bearer('MEMBER'));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual([

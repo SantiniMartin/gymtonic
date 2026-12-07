@@ -50,10 +50,7 @@ describe('POST /api/access/scan', () => {
   });
 
   it('sin token en body responde 400', async () => {
-    const res = await request(app)
-      .post('/api/access/scan')
-      .set('Authorization', bearer())
-      .send({});
+    const res = await request(app).post('/api/access/scan').set('Authorization', bearer()).send({});
     expect(res.status).toBe(400);
   });
 

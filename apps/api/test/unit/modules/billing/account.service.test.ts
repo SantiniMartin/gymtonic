@@ -188,11 +188,26 @@ describe('BillingService.listMembersPaymentStatus y getMemberAccount', () => {
   it('ordena por severidad y filtra por status', async () => {
     const juan = makeMember('u1', 'Juan', 'Perez', []);
     const carla = makeMember('u2', 'Carla', 'Fernandez', [
-      makeInvoice({ id: 'c1', period: '2026-10', dueDate: '2026-10-10', status: InvoiceStatus.OVERDUE }),
-      makeInvoice({ id: 'c2', period: '2026-11', dueDate: '2026-11-10', status: InvoiceStatus.OVERDUE }),
+      makeInvoice({
+        id: 'c1',
+        period: '2026-10',
+        dueDate: '2026-10-10',
+        status: InvoiceStatus.OVERDUE,
+      }),
+      makeInvoice({
+        id: 'c2',
+        period: '2026-11',
+        dueDate: '2026-11-10',
+        status: InvoiceStatus.OVERDUE,
+      }),
     ]);
     const sofia = makeMember('u3', 'Sofia', 'Lopez', [
-      makeInvoice({ id: 's1', period: '2026-12', dueDate: '2026-12-08', status: InvoiceStatus.PENDING }),
+      makeInvoice({
+        id: 's1',
+        period: '2026-12',
+        dueDate: '2026-12-08',
+        status: InvoiceStatus.PENDING,
+      }),
     ]);
 
     vi.mocked(billingRepository.findMembersWithBilling).mockResolvedValue([juan, carla, sofia]);

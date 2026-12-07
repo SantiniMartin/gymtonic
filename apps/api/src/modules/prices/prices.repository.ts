@@ -17,11 +17,7 @@ export class PriceRepository {
     });
   }
 
-  create(data: {
-    amount: number;
-    validFrom: Date;
-    createdById: string;
-  }): Promise<MembershipPrice> {
+  create(data: { amount: number; validFrom: Date; createdById: string }): Promise<MembershipPrice> {
     return prisma.membershipPrice.create({ data });
   }
 }

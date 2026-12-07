@@ -92,10 +92,7 @@ function bearer(role: Role, id: string): string {
 }
 
 /** supertest solo guarda como texto o JSON; para el PDF hay que juntar los bytes a mano. */
-function binaryParser(
-  res: any,
-  callback: (error: Error | null, body: Buffer) => void,
-): void {
+function binaryParser(res: any, callback: (error: Error | null, body: Buffer) => void): void {
   const chunks: Buffer[] = [];
   res.on('data', (chunk: Buffer) => chunks.push(chunk));
   res.on('end', () => callback(null, Buffer.concat(chunks)));
@@ -159,7 +156,9 @@ describe('GET /api/me/routines/:id/pdf', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="rutina-fuerza-perez.pdf"');
+    expect(res.headers['content-disposition']).toBe(
+      'attachment; filename="rutina-fuerza-perez.pdf"',
+    );
     expect(res.headers['cache-control']).toBe('private, no-store');
 
     const pdf = res.body as Buffer;
@@ -222,7 +221,9 @@ describe('GET /api/trainer/routines/:id/pdf', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="rutina-fuerza-perez.pdf"');
+    expect(res.headers['content-disposition']).toBe(
+      'attachment; filename="rutina-fuerza-perez.pdf"',
+    );
     expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });

@@ -69,9 +69,7 @@ describe('Auth y RBAC en /api/admin/payroll', () => {
   });
 
   it.each(['MEMBER', 'TRAINER'] as const)('con rol %s responde 403', async (role) => {
-    const res = await request(app)
-      .get('/api/admin/payroll')
-      .set('Authorization', bearer(role));
+    const res = await request(app).get('/api/admin/payroll').set('Authorization', bearer(role));
     expect(res.status).toBe(403);
   });
 });
