@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { accessRouter, adminAccessLogsRouter } from './modules/access/access.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import {
@@ -35,6 +36,8 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);
 apiRouter.use('/exercises', exercisesRouter);
+apiRouter.use('/access', accessRouter);
+apiRouter.use('/admin/access-logs', adminAccessLogsRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/admin/billing', adminBillingRouter);
 apiRouter.use('/admin/payments', adminPaymentsRouter);
