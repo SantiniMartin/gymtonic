@@ -32,3 +32,18 @@ export const loginRateLimiter = rateLimit({
     next(HttpError.tooManyRequests('Demasiados intentos de inicio de sesión, intentá más tarde'));
   },
 });
+
+/**
+ * Rate limiter específico para `POST /api/access/scan` en recepción.
+ * Permite hasta 60 escaneos por minuto por IP; desactivado en tests.
+ */
+export const accessScanRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  skip: () => env.NODE_ENV === 'test',
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, _res, next) => {
+    next(HttpError.tooManyRequests('Demasiados escaneos de QR, esperá unos segundos'));
+  },
+});
