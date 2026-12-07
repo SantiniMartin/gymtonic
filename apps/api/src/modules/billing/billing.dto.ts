@@ -8,7 +8,7 @@ import {
 } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { PaginationDto } from '../../lib/pagination.js';
-import { isOneOf, isUuid } from '../../lib/validators.js';
+import { isNonEmptyString, isOneOf, isUuid } from '../../lib/validators.js';
 import { parseDateOnly } from '../progress/progress.dto.js';
 
 const MANUAL_PAYMENT_METHODS = [PaymentMethod.CASH, PaymentMethod.TRANSFER] as const;
@@ -316,5 +316,74 @@ export class MemberAccountResponseDto {
     public readonly summary: MemberPaymentSummary,
     public readonly invoices: InvoiceResponseDto[],
     public readonly payments: AccountPaymentResponseDto[],
+  ) {}
+}
+
+// ── Checkout simulado y webhook (#19) ──
+
+const WEBHOOK_STATUSES = ['approved', 'rejected'] as const;
+export type SimulatedWebhookStatus = (typeof WEBHOOK_STATUSES)[number];
+
+/** Parámetro :id de /api/billing/invoices/:id/checkout */
+export class InvoiceIdParamsDto {
+  constructor(public readonly id: string) {}
+
+  static fromParams(params: Record<string, unknown>): InvoiceIdParamsDto {
+    if (!isUuid(params.id)) throw HttpError.validation(['id: debe ser un UUID válido']);
+    return new InvoiceIdParamsDto(params.id);
+  }
+}
+
+/** POST /api/billing/webhooks/mercadopago */
+export class PaymentWebhookDto {
+  constructor(
+    public readonly externalId: string,
+    public readonly status: SimulatedWebhookStatus,
+    public readonly rawPayload: Record<string, unknown>,
+  ) {}
+
+  static fromBody(body: any): PaymentWebhookDto {
+    const errors: string[] = [];
+
+    const rawId = body?.data?.id;
+    const externalId = isNonEmptyString(rawId) ? rawId.trim() : '';
+    if (!externalId) {
+      errors.push('data.id: es obligatorio');
+    }
+
+    let status: SimulatedWebhookStatus = 'approved';
+    if (body?.status !== undefined && body?.status !== null) {
+      if (isOneOf(body.status, WEBHOOK_STATUSES)) {
+        status = body.status;
+      } else {
+        errors.push(`status: debe ser ${WEBHOOK_STATUSES.join(' o ')}`);
+      }
+    }
+
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new PaymentWebhookDto(externalId, status, body && typeof body === 'object' ? body : {});
+  }
+}
+
+export class CheckoutResponseDto {
+  constructor(
+    public readonly paymentId: string,
+    public readonly externalId: string,
+    public readonly invoiceId: string,
+    public readonly period: string,
+    public readonly amount: number,
+    public readonly status: PaymentStatus,
+    public readonly checkoutUrl: string,
+  ) {}
+}
+
+export class WebhookResultDto {
+  constructor(
+    public readonly paymentId: string,
+    public readonly externalId: string,
+    public readonly invoiceId: string,
+    public readonly status: PaymentStatus,
+    public readonly processed: boolean,
+    public readonly duplicate: boolean,
   ) {}
 }

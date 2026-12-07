@@ -6,6 +6,7 @@ import {
   adminBillingRouter,
   adminMembersBillingRouter,
   adminPaymentsRouter,
+  billingRouter,
   memberInvoicesRouter,
 } from './modules/billing/billing.routes.js';
 import { exercisesRouter } from './modules/exercises/exercises.routes.js';
@@ -40,6 +41,7 @@ apiRouter.use('/access', accessRouter);
 apiRouter.use('/admin/access-logs', adminAccessLogsRouter);
 apiRouter.use('/admin/audit-logs', auditRouter);
 apiRouter.use('/admin/billing', adminBillingRouter);
+apiRouter.use('/billing', billingRouter);
 apiRouter.use('/admin/payments', adminPaymentsRouter);
 apiRouter.use('/admin/users', usersRouter);
 apiRouter.use('/admin/members', adminMembersBillingRouter);
