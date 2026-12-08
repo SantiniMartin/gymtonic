@@ -1,6 +1,12 @@
-import { InvoiceStatus, Role, UserStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  type NotificationChannel,
+  type NotificationType,
+  Role,
+  UserStatus,
+} from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import type { NoticeType, UnpaidInvoice } from './notices.js';
+import type { UnpaidInvoice } from './notices.js';
 
 /** Un alumno con sus cuotas sin pagar (solo lo necesario para decidir el aviso). */
 export interface MemberWithUnpaid {
@@ -8,13 +14,14 @@ export interface MemberWithUnpaid {
   unpaid: UnpaidInvoice[];
 }
 
-/** Aviso listo para guardar. `dedupeKey` es la clave de idempotencia (TIPO:YYYY-MM). */
+/** Aviso listo para guardar. `dedupeKey` es la clave de idempotencia (ej. TIPO:YYYY-MM). */
 export interface NotificationToCreate {
   userId: string;
-  type: NoticeType;
+  type: NotificationType;
+  channel?: NotificationChannel;
   title: string;
   body: string;
-  dedupeKey: string;
+  dedupeKey?: string;
 }
 
 export class NotificationRepository {
@@ -59,6 +66,40 @@ export class NotificationRepository {
       skipDuplicates: true,
     });
     return result.count;
+  }
+
+  /** Verifica si ya se registró un envío para ese usuario, canal y clave de idempotencia. */
+  async existsByChannelAndDedupeKey(params: {
+    userId: string;
+    channel: NotificationChannel;
+    dedupeKey: string;
+  }): Promise<boolean> {
+    const found = await prisma.notification.findUnique({
+      where: {
+        userId_channel_dedupeKey: {
+          userId: params.userId,
+          channel: params.channel,
+          dedupeKey: params.dedupeKey,
+        },
+      },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  /** Persiste el registro de envío en el canal indicado respetando `skipDuplicates`. */
+  async recordChannelDelivery(data: {
+    userId: string;
+    type: NotificationType;
+    channel: NotificationChannel;
+    title: string;
+    body: string;
+    dedupeKey?: string;
+  }): Promise<void> {
+    await prisma.notification.createMany({
+      data: [data],
+      skipDuplicates: true,
+    });
   }
 }
 

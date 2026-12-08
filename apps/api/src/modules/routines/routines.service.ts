@@ -1,6 +1,7 @@
-import { Prisma } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { exerciseService } from '../exercises/exercises.service.js';
+import { notificationService } from '../notifications/notifications.service.js';
 import {
   CreateRoutineCheckDto,
   CreateTrainerRoutineDto,
@@ -159,6 +160,18 @@ export class RoutineService {
       active: dto.active,
       days: dto.days,
     });
+
+    if (routine.active) {
+      await notificationService.sendPush({
+        userId: routine.memberId,
+        type: NotificationType.ROUTINE_ASSIGNED,
+        title: 'Nueva rutina asignada',
+        body: `Tu entrenador te asignó la rutina "${routine.name}".`,
+        dedupeKey: `ROUTINE_ASSIGNED:${routine.id}`,
+        url: `/routines/${routine.id}`,
+      });
+    }
+
     return TrainerRoutineResponseDto.fromEntity(routine);
   }
 

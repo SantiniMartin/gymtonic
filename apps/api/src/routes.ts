@@ -16,6 +16,7 @@ import { passwordRouter } from './modules/password/password.routes.js';
 import { adminPayrollRouter, payrollRouter } from './modules/payroll/payroll.routes.js';
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
 import { adminPricesRouter, pricesRouter } from './modules/prices/prices.routes.js';
+import { pushRouter } from './modules/push/push.routes.js';
 import { adminMembersQrRouter, memberQrRouter } from './modules/qr/qr.routes.js';
 import {
   historyRouter,
@@ -56,6 +57,7 @@ apiRouter.use('/me/routines', routinesRouter);
 apiRouter.use('/me/history', historyRouter);
 apiRouter.use('/admin/prices', adminPricesRouter);
 apiRouter.use('/prices', pricesRouter);
+apiRouter.use('/push', pushRouter);
 apiRouter.use('/me/invoices', memberInvoicesRouter);
 apiRouter.use('/me/qr', memberQrRouter);
 apiRouter.use('/trainer/routines', trainerRoutinesRouter);
