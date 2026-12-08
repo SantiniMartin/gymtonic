@@ -5,6 +5,8 @@ import type { ExerciseCache } from '@prisma/client';
 import type { CheckWithRelations, RoutineWithDays } from './routines.repository.js';
 
 const MAX_CLIENT_ID_LENGTH = 64;
+const MAX_BATCH_CHECKS = 100;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 1000;
 const MAX_EXERCISE_ID_LENGTH = 100;
@@ -53,6 +55,87 @@ export class CreateRoutineCheckDto {
 
     if (errors.length > 0) throw HttpError.validation(errors);
     return new CreateRoutineCheckDto(routineDayId, routineExerciseId, clientId);
+  }
+}
+
+export interface BatchRoutineCheckItemInput {
+  clientId: string;
+  routineDayId: string;
+  routineExerciseId: string | null;
+  completedAt?: Date;
+}
+
+/** POST /api/me/routines/checks/batch (sincronización offline idempotente por clientId) */
+export class CreateRoutineChecksBatchDto {
+  constructor(public readonly checks: BatchRoutineCheckItemInput[]) {}
+
+  static fromBody(body: any): CreateRoutineChecksBatchDto {
+    const rawChecks = body?.checks;
+    if (
+      !Array.isArray(rawChecks) ||
+      rawChecks.length === 0 ||
+      rawChecks.length > MAX_BATCH_CHECKS
+    ) {
+      throw HttpError.validation([
+        `checks: debe ser una lista de entre 1 y ${MAX_BATCH_CHECKS} checks`,
+      ]);
+    }
+
+    const errors: string[] = [];
+    const parsed: BatchRoutineCheckItemInput[] = [];
+    const maxAllowedTime = Date.now() + MAX_FUTURE_SKEW_MS;
+
+    rawChecks.forEach((raw, index) => {
+      const prefix = `checks[${index}]`;
+      const item = raw as Record<string, unknown> | null | undefined;
+
+      const rawClientId = typeof item?.clientId === 'string' ? item.clientId.trim() : '';
+      if (rawClientId.length === 0 || rawClientId.length > MAX_CLIENT_ID_LENGTH) {
+        errors.push(`${prefix}.clientId: debe ser texto de 1 a ${MAX_CLIENT_ID_LENGTH} caracteres`);
+      }
+
+      const routineDayId = item?.routineDayId;
+      if (!isUuid(routineDayId)) {
+        errors.push(`${prefix}.routineDayId: debe ser un UUID válido`);
+      }
+
+      let routineExerciseId: string | null = null;
+      if (item?.routineExerciseId !== undefined && item?.routineExerciseId !== null) {
+        if (isUuid(item.routineExerciseId)) {
+          routineExerciseId = item.routineExerciseId;
+        } else {
+          errors.push(`${prefix}.routineExerciseId: debe ser un UUID válido`);
+        }
+      }
+
+      let completedAt: Date | undefined;
+      if (
+        item?.completedAt !== undefined &&
+        item?.completedAt !== null &&
+        item?.completedAt !== ''
+      ) {
+        if (typeof item.completedAt !== 'string') {
+          errors.push(`${prefix}.completedAt: debe ser una fecha ISO válida`);
+        } else {
+          const parsedDate = new Date(item.completedAt);
+          if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() > maxAllowedTime) {
+            errors.push(`${prefix}.completedAt: debe ser una fecha ISO válida no futura`);
+          } else {
+            completedAt = parsedDate;
+          }
+        }
+      }
+
+      parsed.push({
+        clientId: rawClientId,
+        routineDayId: typeof routineDayId === 'string' ? routineDayId : '',
+        routineExerciseId,
+        ...(completedAt ? { completedAt } : {}),
+      });
+    });
+
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new CreateRoutineChecksBatchDto(parsed);
   }
 }
 
@@ -588,6 +671,14 @@ export class RoutineCheckResponseDto {
         : null,
     );
   }
+}
+
+export class BatchRoutineChecksResponseDto {
+  constructor(
+    public readonly items: RoutineCheckResponseDto[],
+    public readonly createdCount: number,
+    public readonly existingCount: number,
+  ) {}
 }
 
 export interface HistoryRoutineGroup {

@@ -3,7 +3,9 @@ import { HttpError } from '../../lib/http-error.js';
 import { exerciseService } from '../exercises/exercises.service.js';
 import { notificationService } from '../notifications/notifications.service.js';
 import {
+  BatchRoutineChecksResponseDto,
   CreateRoutineCheckDto,
+  CreateRoutineChecksBatchDto,
   CreateTrainerRoutineDto,
   groupHistory,
   HistoryQueryDto,
@@ -12,6 +14,7 @@ import {
   RoutineResponseDto,
   TrainerRoutineResponseDto,
   UpdateTrainerRoutineDto,
+  type BatchRoutineCheckItemInput,
   type HistoryDateGroup,
   type RoutineDayInput,
 } from './routines.dto.js';
@@ -87,6 +90,81 @@ export class RoutineService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Sincroniza un lote de checks creados offline de forma idempotente por `clientId`:
+   * - Deduplica entradas repetidas dentro del mismo lote.
+   * - Resuelve en consultas agrupadas (sin N+1) cuáles ya existen y valida pertenencia de los nuevos.
+   * - Si se reenvía el mismo lote, no crea ningún check nuevo y devuelve los existentes.
+   */
+  async createChecksBatch(
+    memberId: string,
+    dto: CreateRoutineChecksBatchDto,
+  ): Promise<BatchRoutineChecksResponseDto> {
+    const uniqueByClientId = new Map<string, BatchRoutineCheckItemInput>();
+    for (const item of dto.checks) {
+      if (!uniqueByClientId.has(item.clientId)) {
+        uniqueByClientId.set(item.clientId, item);
+      }
+    }
+
+    const uniqueClientIds = [...uniqueByClientId.keys()];
+    const existing = await routineRepository.findChecksByClientIds(memberId, uniqueClientIds);
+    const resolvedByClientId = new Map(existing.map((c) => [c.clientId!, c]));
+
+    const toCreate = [...uniqueByClientId.values()].filter(
+      (item) => !resolvedByClientId.has(item.clientId),
+    );
+
+    let createdCount = 0;
+
+    if (toCreate.length > 0) {
+      const uniqueDayIds = [...new Set(toCreate.map((item) => item.routineDayId))];
+      const ownedDays = await routineRepository.findDaysOwnedByIds(memberId, uniqueDayIds);
+      const ownedDayIdSet = new Set(ownedDays.map((d) => d.id));
+
+      for (const dayId of uniqueDayIds) {
+        if (!ownedDayIdSet.has(dayId)) {
+          throw HttpError.notFound('Día de rutina no encontrado');
+        }
+      }
+
+      const uniqueExerciseIds = [
+        ...new Set(
+          toCreate.map((item) => item.routineExerciseId).filter((id): id is string => id !== null),
+        ),
+      ];
+
+      if (uniqueExerciseIds.length > 0) {
+        const exercises = await routineRepository.findExercisesByIds(uniqueExerciseIds);
+        const exerciseDayMap = new Map(exercises.map((ex) => [ex.id, ex.routineDayId]));
+
+        for (const item of toCreate) {
+          if (!item.routineExerciseId) continue;
+          const belongsToDayId = exerciseDayMap.get(item.routineExerciseId);
+          if (belongsToDayId !== item.routineDayId) {
+            throw HttpError.notFound('Ejercicio no encontrado en ese día');
+          }
+        }
+      }
+
+      const batchResult = await routineRepository.createChecksBatch(memberId, toCreate);
+      createdCount = batchResult.createdCount;
+      for (const check of batchResult.checks) {
+        if (check.clientId) {
+          resolvedByClientId.set(check.clientId, check);
+        }
+      }
+    }
+
+    const items = dto.checks.map((item) => {
+      const entity = resolvedByClientId.get(item.clientId)!;
+      return RoutineCheckResponseDto.fromEntity(entity);
+    });
+
+    const existingCount = dto.checks.length - createdCount;
+    return new BatchRoutineChecksResponseDto(items, createdCount, existingCount);
   }
 
   async deleteCheck(memberId: string, id: string): Promise<void> {

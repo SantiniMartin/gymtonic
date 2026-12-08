@@ -13,6 +13,7 @@ routinesRouter.use(requireAuth, requireRole(Role.MEMBER), requireOnboarding);
 
 routinesRouter.get('/', routineController.list);
 // /checks va antes que /:id para que no se confunda con un id.
+routinesRouter.post('/checks/batch', routineController.createChecksBatch);
 routinesRouter.post('/checks', routineController.createCheck);
 routinesRouter.delete('/checks/:id', routineController.deleteCheck);
 routinesRouter.get('/:id', routineController.getById);
