@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
-import { InvoiceStatus, PaymentStatus, type Prisma } from '@prisma/client';
+import { InvoiceStatus, NotificationType, PaymentStatus, type Prisma } from '@prisma/client';
 import { BUSINESS_RULES } from '../../config/business-rules.js';
 import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
 import { auditRepository } from '../audit/audit.repository.js';
+import { notificationService } from '../notifications/notifications.service.js';
 import {
   AccountPaymentResponseDto,
   BillingJobResultDto,
@@ -222,6 +223,17 @@ export class BillingService {
       paidAt: new Date(),
     });
 
+    for (const payment of payments) {
+      await notificationService.sendPush({
+        userId: payment.invoice.memberId,
+        type: NotificationType.PAYMENT_CONFIRMED,
+        title: 'Pago confirmado',
+        body: `Se registró el pago de tu cuota ${payment.invoice.period} por $${payment.amount.toNumber()}.`,
+        dedupeKey: `PAYMENT_CONFIRMED:${payment.invoiceId}`,
+        url: '/billing',
+      });
+    }
+
     const dtos = payments.map(PaymentResponseDto.fromEntity);
     const totalAmount = dtos.reduce((sum, p) => sum + p.amount, 0);
     return new ManualPaymentBatchResponseDto(dtos, totalAmount);
@@ -431,6 +443,17 @@ export class BillingService {
             payment,
             rawPayload: dto.rawPayload as Prisma.InputJsonValue,
           });
+
+    if (targetStatus === PaymentStatus.APPROVED) {
+      await notificationService.sendPush({
+        userId: updated.invoice.memberId,
+        type: NotificationType.PAYMENT_CONFIRMED,
+        title: 'Pago confirmado',
+        body: `Se confirmó el pago de tu cuota ${updated.invoice.period} por $${updated.amount.toNumber()}.`,
+        dedupeKey: `PAYMENT_CONFIRMED:${updated.invoiceId}`,
+        url: '/billing',
+      });
+    }
 
     return new WebhookResultDto(
       updated.id,

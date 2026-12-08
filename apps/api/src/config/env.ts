@@ -54,4 +54,8 @@ export const env = {
   NOTICES_JOB_ENABLED: optional('NOTICES_JOB_ENABLED', 'true') !== 'false',
   NOTICES_JOB_HOUR: Number(optional('NOTICES_JOB_HOUR', '9')),
   GYM_TIMEZONE: optional('GYM_TIMEZONE', 'America/Argentina/Buenos_Aires'),
+
+  VAPID_PUBLIC_KEY: optional('VAPID_PUBLIC_KEY', ''),
+  VAPID_PRIVATE_KEY: optional('VAPID_PRIVATE_KEY', ''),
+  VAPID_SUBJECT: optional('VAPID_SUBJECT', 'mailto:no-reply@gymtonic.local'),
 };

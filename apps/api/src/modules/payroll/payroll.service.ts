@@ -1,7 +1,8 @@
-import { PayrollStatus } from '@prisma/client';
+import { NotificationType, PayrollStatus } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { calculateSalary } from '../../lib/salary.js';
 import { auditRepository } from '../audit/audit.repository.js';
+import { notificationService } from '../notifications/notifications.service.js';
 import {
   AdminPayrollItemDto,
   GeneratePayrollResultDto,
@@ -112,6 +113,16 @@ export class PayrollService {
     }
 
     const updated = await payrollRepository.markPaid({ payroll, actorId, paidAt: now });
+
+    await notificationService.sendPush({
+      userId: updated.trainerId,
+      type: NotificationType.PAYROLL_PAID,
+      title: 'Nómina pagada',
+      body: `Se registró el pago de tu nómina del período ${updated.period} por $${updated.total.toNumber()}.`,
+      dedupeKey: `PAYROLL_PAID:${updated.period}`,
+      url: '/trainer/salary',
+    });
+
     return AdminPayrollItemDto.fromEntity(updated);
   }
 }
