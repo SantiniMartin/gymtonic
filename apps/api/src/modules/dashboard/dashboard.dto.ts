@@ -76,7 +76,8 @@ export class DashboardQueryDto {
         } else {
           const days =
             (Date.parse(`${toRaw}T00:00:00Z`) - Date.parse(`${fromRaw}T00:00:00Z`)) / DAY_MS + 1;
-          if (days > MAX_RANGE_DAYS) errors.push(`El rango no puede superar ${MAX_RANGE_DAYS} días`);
+          if (days > MAX_RANGE_DAYS)
+            errors.push(`El rango no puede superar ${MAX_RANGE_DAYS} días`);
         }
       }
     }

@@ -24,7 +24,10 @@ function monthsBetween(fromPeriod: string, toPeriod: string): string[] {
 }
 
 export class DashboardService {
-  async getDashboard(query: DashboardQueryDto, now: Date = new Date()): Promise<DashboardResponseDto> {
+  async getDashboard(
+    query: DashboardQueryDto,
+    now: Date = new Date(),
+  ): Promise<DashboardResponseDto> {
     const { fromDate, toExclusive } = query;
     const today = new Date(`${todayInArgentina(now)}T00:00:00.000Z`);
 
@@ -43,17 +46,19 @@ export class DashboardService {
     const payrollByPeriod = new Map(payroll.map((row) => [row.period, row.total]));
 
     // Un renglón por cada mes del rango, aunque no tenga movimientos.
-    const monthly: MonthlyRowDto[] = monthsBetween(query.fromPeriod, query.toPeriod).map((period) => {
-      const incomeTotal = incomeByPeriod.get(period)?.total ?? 0;
-      const payrollTotal = payrollByPeriod.get(period) ?? 0;
-      return {
-        period,
-        income: round2(incomeTotal),
-        payments: incomeByPeriod.get(period)?.payments ?? 0,
-        payroll: round2(payrollTotal),
-        balance: round2(incomeTotal - payrollTotal),
-      };
-    });
+    const monthly: MonthlyRowDto[] = monthsBetween(query.fromPeriod, query.toPeriod).map(
+      (period) => {
+        const incomeTotal = incomeByPeriod.get(period)?.total ?? 0;
+        const payrollTotal = payrollByPeriod.get(period) ?? 0;
+        return {
+          period,
+          income: round2(incomeTotal),
+          payments: incomeByPeriod.get(period)?.payments ?? 0,
+          payroll: round2(payrollTotal),
+          balance: round2(incomeTotal - payrollTotal),
+        };
+      },
+    );
 
     const hourCounts = new Map(byHour.map((row) => [row.hour, row.count]));
 
@@ -65,7 +70,10 @@ export class DashboardService {
       access: {
         total: byDay.reduce((sum, row) => sum + row.count, 0),
         byDay,
-        byHour: Array.from({ length: 24 }, (_, hour) => ({ hour, count: hourCounts.get(hour) ?? 0 })),
+        byHour: Array.from({ length: 24 }, (_, hour) => ({
+          hour,
+          count: hourCounts.get(hour) ?? 0,
+        })),
       },
     };
   }
