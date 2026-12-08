@@ -1,7 +1,11 @@
 import type { NotificationType } from '@prisma/client';
-import webPush from 'web-push';
+import * as webPushModule from 'web-push';
 import { env } from '../config/env.js';
 import { logger } from './logger.js';
+
+// `web-push` es CommonJS: según el loader ESM el objeto vive en `default` o en el namespace.
+const webPush = ((webPushModule as unknown as { default?: typeof webPushModule }).default ??
+  webPushModule) as typeof webPushModule;
 
 export interface WebPushTarget {
   endpoint: string;
