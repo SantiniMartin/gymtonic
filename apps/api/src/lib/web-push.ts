@@ -1,7 +1,11 @@
 import type { NotificationType } from '@prisma/client';
-import webPush from 'web-push';
+import { createRequire } from 'node:module';
+import type * as WebPushModule from 'web-push';
 import { env } from '../config/env.js';
 import { logger } from './logger.js';
+
+// `web-push` es CommonJS: cargarlo con require evita el error de export default en ESM.
+const webPush = createRequire(import.meta.url)('web-push') as typeof WebPushModule;
 
 export interface WebPushTarget {
   endpoint: string;
