@@ -108,10 +108,10 @@ KPIs del gimnasio y exportación a Excel.
 
 Web Push y soporte offline del lado de la API.
 
-| Issue                                                      | Tarea                             | Labels                  | Estado       |
-| ---------------------------------------------------------- | --------------------------------- | ----------------------- | ------------ |
-| [#31](https://github.com/SantiniMartin/gymtonic/issues/31) | Web Push para la PWA              | `backend` `integración` | ✅ Hecho     |
-| [#32](https://github.com/SantiniMartin/gymtonic/issues/32) | Soporte de sincronización offline | `backend`               | ⬜ Pendiente |
+| Issue                                                      | Tarea                             | Labels                  | Estado   |
+| ---------------------------------------------------------- | --------------------------------- | ----------------------- | -------- |
+| [#31](https://github.com/SantiniMartin/gymtonic/issues/31) | Web Push para la PWA              | `backend` `integración` | ✅ Hecho |
+| [#32](https://github.com/SantiniMartin/gymtonic/issues/32) | Soporte de sincronización offline | `backend`               | ✅ Hecho |
 
 ## Fase 11 · Calidad y deploy
 
