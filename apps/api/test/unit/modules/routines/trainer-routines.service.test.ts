@@ -124,7 +124,9 @@ describe('RoutineService (entrenador)', () => {
     const dto = CreateTrainerRoutineDto.fromBody({
       memberId: MEMBER_ID,
       name: 'Fuerza',
-      days: [{ title: 'Día 1', exercises: [{ exerciseExternalId: 'ex-001', sets: 3, reps: '12' }] }],
+      days: [
+        { title: 'Día 1', exercises: [{ exerciseExternalId: 'ex-001', sets: 3, reps: '12' }] },
+      ],
     });
 
     await expect(routineService.createForTrainer(TRAINER_ID, dto)).rejects.toMatchObject({
@@ -142,7 +144,9 @@ describe('RoutineService (entrenador)', () => {
     const dto = CreateTrainerRoutineDto.fromBody({
       memberId: MEMBER_ID,
       name: 'Fuerza',
-      days: [{ title: 'Día 1', exercises: [{ exerciseExternalId: 'ex-001', sets: 3, reps: '12' }] }],
+      days: [
+        { title: 'Día 1', exercises: [{ exerciseExternalId: 'ex-001', sets: 3, reps: '12' }] },
+      ],
     });
 
     await expect(routineService.createForTrainer(TRAINER_ID, dto)).rejects.toMatchObject({
@@ -199,7 +203,9 @@ describe('RoutineService (entrenador)', () => {
     const dto = CreateTrainerRoutineDto.fromBody({
       memberId: MEMBER_ID,
       name: 'Fuerza',
-      days: [{ title: 'Día 1', exercises: [{ exerciseExternalId: 'no-existe', sets: 3, reps: '12' }] }],
+      days: [
+        { title: 'Día 1', exercises: [{ exerciseExternalId: 'no-existe', sets: 3, reps: '12' }] },
+      ],
     });
 
     await expect(routineService.createForTrainer(TRAINER_ID, dto)).rejects.toMatchObject({
@@ -215,9 +221,9 @@ describe('RoutineService (entrenador)', () => {
 
     const dto = UpdateTrainerRoutineDto.fromBody({ endDate: '2026-12-01' });
 
-    await expect(routineService.updateForTrainer(TRAINER_ID, ROUTINE_ID, dto)).rejects.toMatchObject(
-      { status: 400 },
-    );
+    await expect(
+      routineService.updateForTrainer(TRAINER_ID, ROUTINE_ID, dto),
+    ).rejects.toMatchObject({ status: 400 });
     expect(routineRepository.updateForTrainer).not.toHaveBeenCalled();
   });
 

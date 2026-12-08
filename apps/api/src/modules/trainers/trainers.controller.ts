@@ -9,7 +9,7 @@ import { trainerService } from './trainers.service.js';
  * 3. Responde con el código HTTP adecuado.
  */
 export class TrainerController {
-    list = async (req: Request, res: Response) => {
+  list = async (req: Request, res: Response) => {
     const query = ListTrainersQueryDto.fromQuery(req.query);
     const result = await trainerService.list(query, req.user!.id);
     res.json(result);

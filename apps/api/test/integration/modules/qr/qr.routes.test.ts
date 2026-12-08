@@ -44,7 +44,9 @@ describe('GET /api/me/qr', () => {
   it('si el alumno no tiene perfil responde 404', async () => {
     vi.mocked(qrRepository.findSecret).mockResolvedValue(null);
 
-    const res = await request(app).get('/api/me/qr').set('Authorization', bearer('MEMBER', MEMBER_ID));
+    const res = await request(app)
+      .get('/api/me/qr')
+      .set('Authorization', bearer('MEMBER', MEMBER_ID));
 
     expect(res.status).toBe(404);
   });
@@ -52,7 +54,9 @@ describe('GET /api/me/qr', () => {
   it('devuelve un token firmado con el secreto del alumno y de corta duración', async () => {
     vi.mocked(qrRepository.findSecret).mockResolvedValue({ qrSecret: QR_SECRET });
 
-    const res = await request(app).get('/api/me/qr').set('Authorization', bearer('MEMBER', MEMBER_ID));
+    const res = await request(app)
+      .get('/api/me/qr')
+      .set('Authorization', bearer('MEMBER', MEMBER_ID));
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('private, no-store');

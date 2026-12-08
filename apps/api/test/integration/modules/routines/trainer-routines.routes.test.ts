@@ -98,9 +98,7 @@ describe('Auth y RBAC en /api/trainer/routines', () => {
   });
 
   it.each(['MEMBER', 'ADMIN'] as const)('con rol %s responde 403', async (role) => {
-    const res = await request(app)
-      .get('/api/trainer/routines')
-      .set('Authorization', bearer(role));
+    const res = await request(app).get('/api/trainer/routines').set('Authorization', bearer(role));
     expect(res.status).toBe(403);
   });
 });

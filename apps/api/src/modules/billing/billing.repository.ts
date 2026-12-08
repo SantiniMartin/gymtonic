@@ -1,5 +1,8 @@
 import {
   InvoiceStatus,
+  NotificationChannel,
+  NotificationType,
+  PaymentMethod,
   PaymentStatus,
   Prisma,
   Role,
@@ -180,7 +183,9 @@ export class BillingRepository {
   }): Promise<PaymentWithInvoice> {
     const { payment, newInvoiceStatus, reason, actorId, refundedAt } = params;
     const prevPayload =
-      payment.rawPayload && typeof payment.rawPayload === 'object' && !Array.isArray(payment.rawPayload)
+      payment.rawPayload &&
+      typeof payment.rawPayload === 'object' &&
+      !Array.isArray(payment.rawPayload)
         ? (payment.rawPayload as Record<string, Prisma.InputJsonValue>)
         : {};
 
@@ -294,6 +299,107 @@ export class BillingRepository {
               orderBy: { createdAt: 'desc' },
             },
           },
+        },
+      },
+    });
+  }
+
+  // ──────────────────── Checkout simulado y webhook (#19) ────────────────────
+
+  findMemberInvoiceById(invoiceId: string, memberId: string): Promise<Invoice | null> {
+    return prisma.invoice.findFirst({
+      where: { id: invoiceId, memberId },
+    });
+  }
+
+  createPendingCheckoutPayment(params: {
+    invoiceId: string;
+    amount: Prisma.Decimal;
+    externalId: string;
+  }) {
+    return prisma.payment.create({
+      data: {
+        invoiceId: params.invoiceId,
+        method: PaymentMethod.MERCADOPAGO,
+        status: PaymentStatus.PENDING,
+        amount: params.amount,
+        externalId: params.externalId,
+      },
+    });
+  }
+
+  findPaymentByExternalId(externalId: string): Promise<PaymentWithInvoice | null> {
+    return prisma.payment.findUnique({
+      where: { externalId },
+      include: {
+        invoice: {
+          select: { id: true, memberId: true, period: true, dueDate: true, status: true },
+        },
+      },
+    });
+  }
+
+  /**
+   * Confirma un pago simulado en una única transacción:
+   * marca el pago como APPROVED, la cuota como PAID y crea la notificación PAYMENT_CONFIRMED
+   * de forma idempotente (dedupeKey por cuota).
+   */
+  confirmCheckoutPayment(params: {
+    payment: PaymentWithInvoice;
+    rawPayload: Prisma.InputJsonValue;
+    paidAt: Date;
+  }): Promise<PaymentWithInvoice> {
+    const { payment, rawPayload, paidAt } = params;
+    const dedupeKey = `PAYMENT_CONFIRMED:${payment.invoiceId}`;
+
+    return prisma.$transaction(async (tx) => {
+      const updatedInvoice = await tx.invoice.update({
+        where: { id: payment.invoiceId },
+        data: { status: InvoiceStatus.PAID, paidAt },
+        select: { id: true, memberId: true, period: true, dueDate: true, status: true },
+      });
+
+      const updatedPayment = await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: PaymentStatus.APPROVED, rawPayload },
+      });
+
+      await tx.notification.upsert({
+        where: {
+          userId_channel_dedupeKey: {
+            userId: payment.invoice.memberId,
+            channel: NotificationChannel.IN_APP,
+            dedupeKey,
+          },
+        },
+        update: {},
+        create: {
+          userId: payment.invoice.memberId,
+          type: NotificationType.PAYMENT_CONFIRMED,
+          channel: NotificationChannel.IN_APP,
+          title: 'Pago confirmado',
+          body: `Se confirmó el pago de tu cuota ${payment.invoice.period} por $${payment.amount.toNumber()}.`,
+          dedupeKey,
+        },
+      });
+
+      return { ...updatedPayment, invoice: updatedInvoice };
+    });
+  }
+
+  rejectCheckoutPayment(params: {
+    payment: PaymentWithInvoice;
+    rawPayload: Prisma.InputJsonValue;
+  }): Promise<PaymentWithInvoice> {
+    return prisma.payment.update({
+      where: { id: params.payment.id },
+      data: {
+        status: PaymentStatus.REJECTED,
+        rawPayload: params.rawPayload,
+      },
+      include: {
+        invoice: {
+          select: { id: true, memberId: true, period: true, dueDate: true, status: true },
         },
       },
     });

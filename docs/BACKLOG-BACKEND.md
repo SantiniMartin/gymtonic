@@ -24,55 +24,55 @@ Monorepo, Docker Compose, tooling, schema Prisma y seed.
 
 Login, tokens, roles y ABM de usuarios.
 
-| Issue                                                    | Tarea                                      | Labels                         | Estado       |
-| -------------------------------------------------------- | ------------------------------------------ | ------------------------------ | ------------ |
-| [#3](https://github.com/SantiniMartin/gymtonic/issues/3) | Autenticación con JWT y refresh tokens     | `backend` `auth`               | ✅ Hecho     |
+| Issue                                                    | Tarea                                      | Labels                         | Estado   |
+| -------------------------------------------------------- | ------------------------------------------ | ------------------------------ | -------- |
+| [#3](https://github.com/SantiniMartin/gymtonic/issues/3) | Autenticación con JWT y refresh tokens     | `backend` `auth`               | ✅ Hecho |
 | [#4](https://github.com/SantiniMartin/gymtonic/issues/4) | Middlewares de autenticación y RBAC        | `backend` `auth`               | ✅ Hecho |
 | [#5](https://github.com/SantiniMartin/gymtonic/issues/5) | Recuperación y cambio de contraseña        | `backend` `auth` `integración` | ✅ Hecho |
-| [#6](https://github.com/SantiniMartin/gymtonic/issues/6) | ABM de usuarios y gestión de roles (admin) | `backend` `admin` `auth`       | ⬜ Pendiente |
-| [#7](https://github.com/SantiniMartin/gymtonic/issues/7) | Auditoría de acciones administrativas      | `backend` `admin`              | ⬜ Pendiente |
+| [#6](https://github.com/SantiniMartin/gymtonic/issues/6) | ABM de usuarios y gestión de roles (admin) | `backend` `admin` `auth`       | ✅ Hecho |
+| [#7](https://github.com/SantiniMartin/gymtonic/issues/7) | Auditoría de acciones administrativas      | `backend` `admin`              | ✅ Hecho |
 
 ## Fase 3 · Onboarding del alumno
 
 Horarios ABM y elección de entrenador.
 
-| Issue                                                      | Tarea                                          | Labels                          | Estado       |
-| ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | ------------ |
-| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ✅ Hecho     |
+| Issue                                                      | Tarea                                          | Labels                          | Estado   |
+| ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------- | -------- |
+| [#8](https://github.com/SantiniMartin/gymtonic/issues/8)   | Onboarding del alumno nuevo                    | `backend` `alumno`              | ✅ Hecho |
 | [#9](https://github.com/SantiniMartin/gymtonic/issues/9)   | ABM de horarios del alumno                     | `backend` `alumno`              | ✅ Hecho |
-| [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ⬜ Pendiente |
+| [#10](https://github.com/SantiniMartin/gymtonic/issues/10) | Listado de entrenadores y cambio de entrenador | `backend` `alumno` `entrenador` | ✅ Hecho |
 
 ## Fase 4 · ExerciseDB y rutinas
 
 Proxy/caché de ExerciseDB, rutinas, checks, historial y PDF.
 
-| Issue                                                      | Tarea                                       | Labels                  | Estado       |
-| ---------------------------------------------------------- | ------------------------------------------- | ----------------------- | ------------ |
-| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ✅ Hecho     |
-| [#12](https://github.com/SantiniMartin/gymtonic/issues/12) | CRUD de rutinas personalizadas (entrenador) | `backend` `entrenador`  | ⬜ Pendiente |
-| [#13](https://github.com/SantiniMartin/gymtonic/issues/13) | Rutinas del alumno: ver, check e historial  | `backend` `alumno`      | ⬜ Pendiente |
-| [#14](https://github.com/SantiniMartin/gymtonic/issues/14) | Descargar rutina en PDF                     | `backend` `alumno`      | ⬜ Pendiente |
+| Issue                                                      | Tarea                                       | Labels                  | Estado   |
+| ---------------------------------------------------------- | ------------------------------------------- | ----------------------- | -------- |
+| [#11](https://github.com/SantiniMartin/gymtonic/issues/11) | Proxy y caché de ExerciseDB                 | `backend` `integración` | ✅ Hecho |
+| [#12](https://github.com/SantiniMartin/gymtonic/issues/12) | CRUD de rutinas personalizadas (entrenador) | `backend` `entrenador`  | ✅ Hecho |
+| [#13](https://github.com/SantiniMartin/gymtonic/issues/13) | Rutinas del alumno: ver, check e historial  | `backend` `alumno`      | ✅ Hecho |
+| [#14](https://github.com/SantiniMartin/gymtonic/issues/14) | Descargar rutina en PDF                     | `backend` `alumno`      | ✅ Hecho |
 | [#15](https://github.com/SantiniMartin/gymtonic/issues/15) | Lista y detalle de alumnos del entrenador   | `backend` `entrenador`  | ✅ Hecho |
 
 ## Fase 5 · Progreso
 
 Línea de progreso del alumno (peso, edad, altura).
 
-| Issue                                                      | Tarea                        | Labels             | Estado       |
-| ---------------------------------------------------------- | ---------------------------- | ------------------ | ------------ |
+| Issue                                                      | Tarea                        | Labels             | Estado   |
+| ---------------------------------------------------------- | ---------------------------- | ------------------ | -------- |
 | [#16](https://github.com/SantiniMartin/gymtonic/issues/16) | Línea de progreso del alumno | `backend` `alumno` | ✅ Hecho |
 
 ## Fase 6 · Facturación y pagos
 
-Precios, cuotas, Mercado Pago, pago manual y estado de cuenta.
+Precios, cuotas, pago simulado/webhook, pago manual y estado de cuenta.
 
-| Issue                                                      | Tarea                                                 | Labels                                   | Estado       |
-| ---------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------- | ------------ |
-| [#17](https://github.com/SantiniMartin/gymtonic/issues/17) | Precios de la mensualidad                             | `backend` `admin` `pagos`                | ⬜ Pendiente |
-| [#18](https://github.com/SantiniMartin/gymtonic/issues/18) | Generación de cuotas y vencimientos (job)             | `backend` `pagos` `jobs`                 | ⬜ Pendiente |
-| [#19](https://github.com/SantiniMartin/gymtonic/issues/19) | Pago de mensualidad con Mercado Pago                  | `backend` `alumno` `pagos` `integración` | ⬜ Pendiente |
-| [#20](https://github.com/SantiniMartin/gymtonic/issues/20) | Registro de pago manual en mesa de entrada            | `backend` `admin` `pagos`                | ⬜ Pendiente |
-| [#21](https://github.com/SantiniMartin/gymtonic/issues/21) | Estado de cuenta y estado de pagos de alumnos (admin) | `backend` `admin` `pagos`                | ⬜ Pendiente |
+| Issue                                                      | Tarea                                                 | Labels                                   | Estado   |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------- | -------- |
+| [#17](https://github.com/SantiniMartin/gymtonic/issues/17) | Precios de la mensualidad                             | `backend` `admin` `pagos`                | ✅ Hecho |
+| [#18](https://github.com/SantiniMartin/gymtonic/issues/18) | Generación de cuotas y vencimientos (job)             | `backend` `pagos` `jobs`                 | ✅ Hecho |
+| [#19](https://github.com/SantiniMartin/gymtonic/issues/19) | Pago de mensualidad con Mercado Pago                  | `backend` `alumno` `pagos` `integración` | ✅ Hecho |
+| [#20](https://github.com/SantiniMartin/gymtonic/issues/20) | Registro de pago manual en mesa de entrada            | `backend` `admin` `pagos`                | ✅ Hecho |
+| [#21](https://github.com/SantiniMartin/gymtonic/issues/21) | Estado de cuenta y estado de pagos de alumnos (admin) | `backend` `admin` `pagos`                | ✅ Hecho |
 
 ## Fase 7 · Acceso QR y notificaciones
 
@@ -80,20 +80,20 @@ Ingreso por QR con reglas de morosidad y avisos.
 
 | Issue                                                      | Tarea                                            | Labels                    | Estado       |
 | ---------------------------------------------------------- | ------------------------------------------------ | ------------------------- | ------------ |
-| [#22](https://github.com/SantiniMartin/gymtonic/issues/22) | QR rotativo del alumno                           | `backend` `alumno` `auth` | ⬜ Pendiente |
-| [#23](https://github.com/SantiniMartin/gymtonic/issues/23) | Control de acceso por QR con reglas de morosidad | `backend` `admin` `pagos` | ⬜ Pendiente |
+| [#22](https://github.com/SantiniMartin/gymtonic/issues/22) | QR rotativo del alumno                           | `backend` `alumno` `auth` | ✅ Hecho     |
+| [#23](https://github.com/SantiniMartin/gymtonic/issues/23) | Control de acceso por QR con reglas de morosidad | `backend` `admin` `pagos` | ✅ Hecho     |
 | [#24](https://github.com/SantiniMartin/gymtonic/issues/24) | Servicio de notificaciones (in-app y email)      | `backend` `integración`   | ⬜ Pendiente |
-| [#25](https://github.com/SantiniMartin/gymtonic/issues/25) | Job de avisos de vencimiento y morosidad         | `backend` `jobs` `pagos`  | ⬜ Pendiente |
+| [#25](https://github.com/SantiniMartin/gymtonic/issues/25) | Job de avisos de vencimiento y morosidad         | `backend` `jobs` `pagos`  | ✅ Hecho     |
 
 ## Fase 8 · Fichaje y nómina
 
 Ingreso/egreso de entrenadores, salario y pago de nómina.
 
-| Issue                                                      | Tarea                                       | Labels                         | Estado       |
-| ---------------------------------------------------------- | ------------------------------------------- | ------------------------------ | ------------ |
-| [#26](https://github.com/SantiniMartin/gymtonic/issues/26) | Registro de ingreso y egreso del entrenador | `backend` `entrenador`         | ⬜ Pendiente |
-| [#27](https://github.com/SantiniMartin/gymtonic/issues/27) | Salario del entrenador                      | `backend` `entrenador` `pagos` | ⬜ Pendiente |
-| [#28](https://github.com/SantiniMartin/gymtonic/issues/28) | Nómina y pago a entrenadores (admin)        | `backend` `admin` `pagos`      | ⬜ Pendiente |
+| Issue                                                      | Tarea                                       | Labels                         | Estado   |
+| ---------------------------------------------------------- | ------------------------------------------- | ------------------------------ | -------- |
+| [#26](https://github.com/SantiniMartin/gymtonic/issues/26) | Registro de ingreso y egreso del entrenador | `backend` `entrenador`         | ✅ Hecho |
+| [#27](https://github.com/SantiniMartin/gymtonic/issues/27) | Salario del entrenador                      | `backend` `entrenador` `pagos` | ✅ Hecho |
+| [#28](https://github.com/SantiniMartin/gymtonic/issues/28) | Nómina y pago a entrenadores (admin)        | `backend` `admin` `pagos`      | ✅ Hecho |
 
 ## Fase 9 · Dashboard y reportes
 
@@ -108,10 +108,10 @@ KPIs del gimnasio y exportación a Excel.
 
 Web Push y soporte offline del lado de la API.
 
-| Issue                                                      | Tarea                             | Labels                  | Estado       |
-| ---------------------------------------------------------- | --------------------------------- | ----------------------- | ------------ |
-| [#31](https://github.com/SantiniMartin/gymtonic/issues/31) | Web Push para la PWA              | `backend` `integración` | ⬜ Pendiente |
-| [#32](https://github.com/SantiniMartin/gymtonic/issues/32) | Soporte de sincronización offline | `backend`               | ⬜ Pendiente |
+| Issue                                                      | Tarea                             | Labels                  | Estado   |
+| ---------------------------------------------------------- | --------------------------------- | ----------------------- | -------- |
+| [#31](https://github.com/SantiniMartin/gymtonic/issues/31) | Web Push para la PWA              | `backend` `integración` | ✅ Hecho |
+| [#32](https://github.com/SantiniMartin/gymtonic/issues/32) | Soporte de sincronización offline | `backend`               | ✅ Hecho |
 
 ## Fase 11 · Calidad y deploy
 
@@ -121,5 +121,5 @@ Swagger, tests, CI y despliegue.
 | ---------------------------------------------------------- | -------------------------------------- | ------------------- | ------------ |
 | [#33](https://github.com/SantiniMartin/gymtonic/issues/33) | Documentación OpenAPI / Swagger        | `backend` `infra`   | ⬜ Pendiente |
 | [#34](https://github.com/SantiniMartin/gymtonic/issues/34) | Tests de integración con base de datos | `backend` `testing` | ⬜ Pendiente |
-| [#35](https://github.com/SantiniMartin/gymtonic/issues/35) | CI con GitHub Actions                  | `backend` `infra`   | ⬜ Pendiente |
-| [#36](https://github.com/SantiniMartin/gymtonic/issues/36) | Deploy de la API y la base de datos    | `backend` `infra`   | ⬜ Pendiente |
+| [#35](https://github.com/SantiniMartin/gymtonic/issues/35) | CI con GitHub Actions                  | `backend` `infra`   | ✅ Hecho     |
+| [#36](https://github.com/SantiniMartin/gymtonic/issues/36) | Deploy de la API y la base de datos    | `backend` `infra`   | ✅ Hecho     |

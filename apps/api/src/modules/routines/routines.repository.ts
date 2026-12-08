@@ -38,6 +38,14 @@ export interface CreateCheckData {
   routineDayId: string;
   routineExerciseId: string | null;
   clientId: string | null;
+  completedAt?: Date;
+}
+
+export interface BatchCheckInsertItem {
+  routineDayId: string;
+  routineExerciseId: string | null;
+  clientId: string;
+  completedAt?: Date;
 }
 
 export interface FindChecksParams {
@@ -144,10 +152,69 @@ export class RoutineRepository {
     });
   }
 
+  /** Busca en una sola consulta todos los checks ya existentes para una lista de `clientId`. */
+  findChecksByClientIds(memberId: string, clientIds: string[]): Promise<CheckWithRelations[]> {
+    if (clientIds.length === 0) return Promise.resolve([]);
+    return prisma.routineCheck.findMany({
+      where: { memberId, clientId: { in: clientIds } },
+      include: checkInclude,
+    });
+  }
+
+  /** Devuelve los ids de días que existen y pertenecen a alguna rutina del alumno. */
+  findDaysOwnedByIds(memberId: string, dayIds: string[]): Promise<Array<{ id: string }>> {
+    if (dayIds.length === 0) return Promise.resolve([]);
+    return prisma.routineDay.findMany({
+      where: { id: { in: dayIds }, routine: { memberId } },
+      select: { id: true },
+    });
+  }
+
+  /** Devuelve los ejercicios indicados con su `routineDayId` para validar pertenencia en lote. */
+  findExercisesByIds(exerciseIds: string[]): Promise<Array<{ id: string; routineDayId: string }>> {
+    if (exerciseIds.length === 0) return Promise.resolve([]);
+    return prisma.routineExercise.findMany({
+      where: { id: { in: exerciseIds } },
+      select: { id: true, routineDayId: true },
+    });
+  }
+
   createCheck(data: CreateCheckData): Promise<CheckWithRelations> {
     return prisma.routineCheck.create({
       data,
       include: checkInclude,
+    });
+  }
+
+  /**
+   * Inserta un lote de checks de forma atómica e idempotente (`skipDuplicates: true` sobre
+   * `(memberId, clientId)`) y devuelve cuántos se insertaron junto con las entidades completas.
+   */
+  async createChecksBatch(
+    memberId: string,
+    items: BatchCheckInsertItem[],
+  ): Promise<{ createdCount: number; checks: CheckWithRelations[] }> {
+    if (items.length === 0) return { createdCount: 0, checks: [] };
+
+    const clientIds = items.map((i) => i.clientId);
+    return prisma.$transaction(async (tx) => {
+      const inserted = await tx.routineCheck.createMany({
+        data: items.map((item) => ({
+          memberId,
+          routineDayId: item.routineDayId,
+          routineExerciseId: item.routineExerciseId,
+          clientId: item.clientId,
+          ...(item.completedAt ? { completedAt: item.completedAt } : {}),
+        })),
+        skipDuplicates: true,
+      });
+
+      const checks = await tx.routineCheck.findMany({
+        where: { memberId, clientId: { in: clientIds } },
+        include: checkInclude,
+      });
+
+      return { createdCount: inserted.count, checks };
     });
   }
 

@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
+import { CACHE_CONTROL, sendCachedJson } from '../../lib/http-cache.js';
 import {
   CreateRoutineCheckDto,
+  CreateRoutineChecksBatchDto,
   CreateTrainerRoutineDto,
   HistoryQueryDto,
   ListTrainerRoutinesQueryDto,
@@ -13,13 +15,13 @@ import { routinePdfFileName, writeRoutinePdf } from './routines.pdf.js';
 export class RoutineController {
   list = async (req: Request, res: Response) => {
     const routines = await routineService.list(req.user!.id);
-    res.json(routines);
+    sendCachedJson(req, res, routines, CACHE_CONTROL.ROUTINES);
   };
 
   getById = async (req: Request, res: Response) => {
     const { id } = RoutineIdParamsDto.fromParams(req.params);
     const routine = await routineService.getById(req.user!.id, id);
-    res.json(routine);
+    sendCachedJson(req, res, routine, CACHE_CONTROL.ROUTINES);
   };
 
   createCheck = async (req: Request, res: Response) => {
@@ -27,6 +29,13 @@ export class RoutineController {
     const { check, created } = await routineService.createCheck(req.user!.id, dto);
     // 201 si se creó; 200 si el clientId ya existía y se devolvió el check anterior.
     res.status(created ? 201 : 200).json(check);
+  };
+
+  createChecksBatch = async (req: Request, res: Response) => {
+    const dto = CreateRoutineChecksBatchDto.fromBody(req.body);
+    const result = await routineService.createChecksBatch(req.user!.id, dto);
+    // 201 si al menos un check del lote fue nuevo; 200 si todo el lote ya estaba sincronizado.
+    res.status(result.createdCount > 0 ? 201 : 200).json(result);
   };
 
   deleteCheck = async (req: Request, res: Response) => {
@@ -38,10 +47,10 @@ export class RoutineController {
   history = async (req: Request, res: Response) => {
     const query = HistoryQueryDto.fromQuery(req.query);
     const history = await routineService.history(req.user!.id, query);
-    res.json(history);
+    sendCachedJson(req, res, history, CACHE_CONTROL.ROUTINES);
   };
 
-    private sendPdf = async (res: Response, routine: Parameters<typeof writeRoutinePdf>[0]) => {
+  private sendPdf = async (res: Response, routine: Parameters<typeof writeRoutinePdf>[0]) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${routinePdfFileName(routine)}"`);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -63,13 +72,13 @@ export class RoutineController {
   trainerList = async (req: Request, res: Response) => {
     const query = ListTrainerRoutinesQueryDto.fromQuery(req.query);
     const routines = await routineService.listForTrainer(req.user!.id, query);
-    res.json(routines);
+    sendCachedJson(req, res, routines, CACHE_CONTROL.ROUTINES);
   };
 
   trainerGetById = async (req: Request, res: Response) => {
     const { id } = RoutineIdParamsDto.fromParams(req.params);
     const routine = await routineService.getForTrainer(req.user!.id, id);
-    res.json(routine);
+    sendCachedJson(req, res, routine, CACHE_CONTROL.ROUTINES);
   };
 
   trainerCreate = async (req: Request, res: Response) => {

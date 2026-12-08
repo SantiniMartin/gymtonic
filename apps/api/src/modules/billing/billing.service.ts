@@ -1,11 +1,15 @@
-import { InvoiceStatus, PaymentStatus } from '@prisma/client';
+import crypto from 'node:crypto';
+import { InvoiceStatus, NotificationType, PaymentStatus, type Prisma } from '@prisma/client';
 import { BUSINESS_RULES } from '../../config/business-rules.js';
+import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
 import { auditRepository } from '../audit/audit.repository.js';
+import { notificationService } from '../notifications/notifications.service.js';
 import {
   AccountPaymentResponseDto,
   BillingJobResultDto,
+  CheckoutResponseDto,
   CreateManualPaymentDto,
   InvoiceResponseDto,
   ListMembersPaymentStatusQueryDto,
@@ -13,7 +17,9 @@ import {
   MemberAccountResponseDto,
   MemberPaymentStatusItemDto,
   PaymentResponseDto,
+  PaymentWebhookDto,
   RefundPaymentDto,
+  WebhookResultDto,
   type MemberPaymentStatus,
   type MemberPaymentSummary,
 } from './billing.dto.js';
@@ -22,6 +28,7 @@ import {
   type CreateInvoiceInput,
   type MemberWithBilling,
 } from './billing.repository.js';
+import { verifyWebhookSignature } from './webhook-signature.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -216,6 +223,17 @@ export class BillingService {
       paidAt: new Date(),
     });
 
+    for (const payment of payments) {
+      await notificationService.sendPush({
+        userId: payment.invoice.memberId,
+        type: NotificationType.PAYMENT_CONFIRMED,
+        title: 'Pago confirmado',
+        body: `Se registró el pago de tu cuota ${payment.invoice.period} por $${payment.amount.toNumber()}.`,
+        dedupeKey: `PAYMENT_CONFIRMED:${payment.invoiceId}`,
+        url: '/billing',
+      });
+    }
+
     const dtos = payments.map(PaymentResponseDto.fromEntity);
     const totalAmount = dtos.reduce((sum, p) => sum + p.amount, 0);
     return new ManualPaymentBatchResponseDto(dtos, totalAmount);
@@ -338,6 +356,112 @@ export class BillingService {
       summary,
       invoices,
       payments,
+    );
+  }
+
+  // ──────────────────── Checkout simulado y webhook (#19) ────────────────────
+
+  /**
+   * Genera un checkout simulado para una cuota del alumno (sin pasarela externa real)
+   * y crea un Payment PENDING con `externalId` único para confirmar vía webhook.
+   */
+  async createCheckout(memberId: string, invoiceId: string): Promise<CheckoutResponseDto> {
+    const invoice = await billingRepository.findMemberInvoiceById(invoiceId, memberId);
+    if (!invoice) throw HttpError.notFound('Cuota no encontrada');
+    if (invoice.status === InvoiceStatus.PAID) {
+      throw HttpError.conflict('La cuota ya se encuentra pagada');
+    }
+
+    const externalId = `sim-pay-${crypto.randomUUID()}`;
+    const payment = await billingRepository.createPendingCheckoutPayment({
+      invoiceId: invoice.id,
+      amount: invoice.amount,
+      externalId,
+    });
+
+    const checkoutUrl = `${env.WEB_BASE_URL}/billing/checkout?externalId=${encodeURIComponent(externalId)}&invoiceId=${encodeURIComponent(invoice.id)}`;
+
+    return new CheckoutResponseDto(
+      payment.id,
+      externalId,
+      invoice.id,
+      invoice.period,
+      invoice.amount.toNumber(),
+      payment.status,
+      checkoutUrl,
+    );
+  }
+
+  /**
+   * Procesa el webhook de confirmación de pago:
+   * - Verifica la firma HMAC-SHA256 (`x-signature` + `x-request-id`), lanzando 401 si es inválida.
+   * - Busca el pago real en la base por `externalId` (no confía en montos del payload).
+   * - Es idempotente: un webhook repetido sobre un pago ya procesado no duplica pagos ni notificaciones.
+   */
+  async processPaymentWebhook(
+    dto: PaymentWebhookDto,
+    headers: { xSignature?: string; xRequestId?: string },
+    now: Date = new Date(),
+  ): Promise<WebhookResultDto> {
+    const validSignature = verifyWebhookSignature({
+      xSignature: headers.xSignature,
+      xRequestId: headers.xRequestId,
+      dataId: dto.externalId,
+      secret: env.MP_WEBHOOK_SECRET,
+    });
+
+    if (!validSignature) {
+      throw HttpError.unauthorized('Firma de webhook inválida');
+    }
+
+    const payment = await billingRepository.findPaymentByExternalId(dto.externalId);
+    if (!payment) throw HttpError.notFound('Pago no encontrado');
+
+    const targetStatus =
+      dto.status === 'approved' ? PaymentStatus.APPROVED : PaymentStatus.REJECTED;
+
+    // Idempotencia: si el pago ya fue aprobado (o ya tiene ese estado final), no se reprocesa.
+    if (payment.status === PaymentStatus.APPROVED || payment.status === targetStatus) {
+      return new WebhookResultDto(
+        payment.id,
+        dto.externalId,
+        payment.invoiceId,
+        payment.status,
+        false,
+        true,
+      );
+    }
+
+    const updated =
+      targetStatus === PaymentStatus.APPROVED
+        ? await billingRepository.confirmCheckoutPayment({
+            payment,
+            rawPayload: dto.rawPayload as Prisma.InputJsonValue,
+            paidAt: now,
+          })
+        : await billingRepository.rejectCheckoutPayment({
+            payment,
+            rawPayload: dto.rawPayload as Prisma.InputJsonValue,
+          });
+
+    if (targetStatus === PaymentStatus.APPROVED) {
+      await notificationService.sendPush({
+        userId: updated.invoice.memberId,
+        type: NotificationType.PAYMENT_CONFIRMED,
+        title: 'Pago confirmado',
+        body: `Se confirmó el pago de tu cuota ${updated.invoice.period} por $${updated.amount.toNumber()}.`,
+        dedupeKey: `PAYMENT_CONFIRMED:${updated.invoiceId}`,
+        url: '/billing',
+      });
+    }
+
+    return new WebhookResultDto(
+      updated.id,
+      dto.externalId,
+      updated.invoiceId,
+      updated.status,
+      true,
+      false,
     );
   }
 }

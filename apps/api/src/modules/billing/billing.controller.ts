@@ -1,9 +1,11 @@
 import type { Request, Response } from 'express';
 import {
   CreateManualPaymentDto,
+  InvoiceIdParamsDto,
   ListMembersPaymentStatusQueryDto,
   MemberAccountParamsDto,
   PaymentIdParamsDto,
+  PaymentWebhookDto,
   RefundPaymentDto,
   RunBillingJobDto,
 } from './billing.dto.js';
@@ -43,6 +45,20 @@ export class BillingController {
   getMemberAccount = async (req: Request, res: Response) => {
     const { id } = MemberAccountParamsDto.fromParams(req.params);
     const result = await billingService.getMemberAccount(id);
+    res.json(result);
+  };
+
+  createCheckout = async (req: Request, res: Response) => {
+    const { id } = InvoiceIdParamsDto.fromParams(req.params);
+    const result = await billingService.createCheckout(req.user!.id, id);
+    res.status(201).json(result);
+  };
+
+  mercadopagoWebhook = async (req: Request, res: Response) => {
+    const dto = PaymentWebhookDto.fromBody(req.body);
+    const xSignature = req.header('x-signature');
+    const xRequestId = req.header('x-request-id');
+    const result = await billingService.processPaymentWebhook(dto, { xSignature, xRequestId });
     res.json(result);
   };
 }
