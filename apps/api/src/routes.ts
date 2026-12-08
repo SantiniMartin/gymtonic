@@ -25,6 +25,7 @@ import { adminShiftsRouter, trainerShiftsRouter } from './modules/shifts/shifts.
 import { trainerStudentsRouter } from './modules/trainer-students/trainer-students.routes.js';
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
@@ -57,3 +58,4 @@ apiRouter.use('/trainer/routines', trainerRoutinesRouter);
 apiRouter.use('/trainer', payrollRouter);
 apiRouter.use('/trainer/shifts', trainerShiftsRouter);
 apiRouter.use('/admin/shifts', adminShiftsRouter);
+apiRouter.use('/admin/dashboard', dashboardRouter);
