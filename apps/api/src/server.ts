@@ -4,6 +4,8 @@ import { prisma } from './db/prisma.js';
 import { startBillingJobScheduler } from './jobs/billing.job.js';
 import { startNoticesJobScheduler } from './jobs/notices.job.js';
 import { logger } from './lib/logger.js';
+import { closeEmailQueue } from './modules/notifications/email.queue.js';
+import { startEmailWorker } from './modules/notifications/email.worker.js';
 
 const app = createApp();
 
@@ -20,11 +22,15 @@ const noticesJob =
     ? startNoticesJobScheduler(env.NOTICES_JOB_HOUR, env.GYM_TIMEZONE)
     : null;
 
+const emailWorker = env.NODE_ENV !== 'test' ? startEmailWorker() : null;
+
 async function shutdown(signal: string) {
   logger.info(`${signal} recibido, cerrando servidor...`);
   billingJob?.stop();
   noticesJob?.stop();
   server.close(async () => {
+    await emailWorker?.close();
+    await closeEmailQueue();
     await prisma.$disconnect();
     process.exit(0);
   });

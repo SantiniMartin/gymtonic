@@ -21,7 +21,7 @@ export async function sendMail(message: MailMessage): Promise<void> {
   await transporter.sendMail({ from: env.SMTP_FROM, ...message });
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
