@@ -30,6 +30,7 @@ import { trainerStudentsRouter } from './modules/trainer-students/trainer-studen
 import { trainersRouter } from './modules/trainers/trainers.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { reportsRouter } from './modules/reports/reports.routes.js';
 
 /** Router raíz de la API (montado en /api). Cada módulo nuevo se registra acá. */
 export const apiRouter = Router();
@@ -68,3 +69,4 @@ apiRouter.use('/trainer', payrollRouter);
 apiRouter.use('/trainer/shifts', trainerShiftsRouter);
 apiRouter.use('/admin/shifts', adminShiftsRouter);
 apiRouter.use('/admin/dashboard', dashboardRouter);
+apiRouter.use('/admin/reports', reportsRouter);
