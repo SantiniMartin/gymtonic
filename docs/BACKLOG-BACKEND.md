@@ -82,7 +82,7 @@ Ingreso por QR con reglas de morosidad y avisos.
 | ---------------------------------------------------------- | ------------------------------------------------ | ------------------------- | ------------ |
 | [#22](https://github.com/SantiniMartin/gymtonic/issues/22) | QR rotativo del alumno                           | `backend` `alumno` `auth` | ✅ Hecho     |
 | [#23](https://github.com/SantiniMartin/gymtonic/issues/23) | Control de acceso por QR con reglas de morosidad | `backend` `admin` `pagos` | ✅ Hecho     |
-| [#24](https://github.com/SantiniMartin/gymtonic/issues/24) | Servicio de notificaciones (in-app y email)      | `backend` `integración`   | ⬜ Pendiente |
+| [#24](https://github.com/SantiniMartin/gymtonic/issues/24) | Servicio de notificaciones (in-app y email)      | `backend` `integración`   | ✅ Hecho     |
 | [#25](https://github.com/SantiniMartin/gymtonic/issues/25) | Job de avisos de vencimiento y morosidad         | `backend` `jobs` `pagos`  | ✅ Hecho     |
 
 ## Fase 8 · Fichaje y nómina
