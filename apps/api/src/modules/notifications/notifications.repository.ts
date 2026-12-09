@@ -1,6 +1,7 @@
 import {
   InvoiceStatus,
-  type NotificationChannel,
+  NotificationChannel,
+  type Notification,
   type NotificationType,
   Role,
   UserStatus,
@@ -100,6 +101,52 @@ export class NotificationRepository {
       data: [data],
       skipDuplicates: true,
     });
+  }
+
+  /** Datos de contacto del usuario (solo si está activo y no fue eliminado). */
+  async findContactById(userId: string): Promise<{ email: string; firstName: string } | null> {
+    return prisma.user.findFirst({
+      where: { id: userId, status: UserStatus.ACTIVE, deletedAt: null },
+      select: { email: true, firstName: true },
+    });
+  }
+  /**
+   * Avisos in-app del usuario, los más nuevos primero (máximo 100).
+   * Con `unreadOnly` devuelve solo los que no leyó.
+   */
+  async findInAppByUser(userId: string, unreadOnly: boolean): Promise<Notification[]> {
+    return prisma.notification.findMany({
+      where: {
+        userId,
+        channel: NotificationChannel.IN_APP,
+        ...(unreadOnly ? { readAt: null } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  /**
+   * Marca un aviso in-app del usuario como leído. Devuelve `null` si no existe o es de otro
+   * usuario. Si ya estaba leído, lo devuelve sin cambios.
+   */
+  async markAsRead(userId: string, id: string): Promise<Notification | null> {
+    const existing = await prisma.notification.findFirst({
+      where: { id, userId, channel: NotificationChannel.IN_APP },
+    });
+    if (!existing) return null;
+    if (existing.readAt) return existing;
+
+    return prisma.notification.update({ where: { id }, data: { readAt: new Date() } });
+  }
+
+  /** Marca como leídos todos los avisos in-app sin leer del usuario y devuelve cuántos eran. */
+  async markAllAsRead(userId: string): Promise<number> {
+    const result = await prisma.notification.updateMany({
+      where: { userId, channel: NotificationChannel.IN_APP, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return result.count;
   }
 }
 

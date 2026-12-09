@@ -9,6 +9,15 @@ import {
   type NotificationRepository,
   type NotificationToCreate,
 } from './notifications.repository.js';
+import { randomUUID } from 'node:crypto';
+import { enqueueEmail } from './email.queue.js';
+import {
+  renderEmail,
+  renderNotification,
+  type NotificationPayloadMap,
+} from './notification-templates.js';
+import { HttpError } from '../../lib/http-error.js';
+import { MarkAllReadResponseDto, NotificationResponseDto } from './notifications.dto.js';
 
 export interface DailyNoticesResult {
   /** Día local del gimnasio para el que se evaluó, "YYYY-MM-DD". */
@@ -39,6 +48,20 @@ export interface PushDeliverySummary {
   failed: number;
 }
 
+export interface NotifyOptions {
+  /** Clave de idempotencia (ej. "PAYMENT_CONFIRMED:inv-123"). Sin clave, no se deduplica. */
+  dedupeKey?: string;
+  /** Ruta de la web a abrir al tocar la notificación push. */
+  url?: string;
+}
+
+/** Qué canales terminaron entregando algo (false = ya enviado, omitido o sin destino). */
+export interface NotifyResult {
+  inApp: boolean;
+  email: boolean;
+  push: boolean;
+}
+
 const EMPTY_PUSH_SUMMARY: PushDeliverySummary = {
   attempted: 0,
   sent: 0,
@@ -52,7 +75,127 @@ export class NotificationService {
     private readonly repo: NotificationRepository = notificationRepository,
     private readonly pushRepo: PushRepository = pushRepository,
     private readonly pushSender: typeof sendWebPushNotification = sendWebPushNotification,
+    private readonly emailEnqueuer: typeof enqueueEmail = enqueueEmail,
   ) {}
+
+  /** Avisos in-app del usuario, del más nuevo al más viejo. */
+  async listForUser(userId: string, unreadOnly: boolean): Promise<NotificationResponseDto[]> {
+    const items = await this.repo.findInAppByUser(userId, unreadOnly);
+    return items.map((item) => NotificationResponseDto.fromEntity(item));
+  }
+
+  /** Marca un aviso del usuario como leído. 404 si no existe o es de otro usuario. */
+  async markRead(userId: string, id: string): Promise<NotificationResponseDto> {
+    const updated = await this.repo.markAsRead(userId, id);
+    if (!updated) throw HttpError.notFound('Notificación no encontrada');
+    return NotificationResponseDto.fromEntity(updated);
+  }
+
+  /** Marca como leídos todos los avisos pendientes del usuario. */
+  async markAllRead(userId: string): Promise<MarkAllReadResponseDto> {
+    const updated = await this.repo.markAllAsRead(userId);
+    return new MarkAllReadResponseDto(updated);
+  }
+  /**
+   * Envía una notificación por los canales pedidos, con el texto de la plantilla del tipo.
+   * Con `dedupeKey`, cada canal se entrega una sola vez por usuario.
+   */
+  async notify<T extends NotificationType>(
+    userId: string,
+    type: T,
+    payload: NotificationPayloadMap[T],
+    channels: NotificationChannel[] = [
+      NotificationChannel.IN_APP,
+      NotificationChannel.EMAIL,
+      NotificationChannel.PUSH,
+    ],
+    options: NotifyOptions = {},
+  ): Promise<NotifyResult> {
+    const { title, body } = renderNotification(type, payload);
+    const { dedupeKey, url } = options;
+    const result: NotifyResult = { inApp: false, email: false, push: false };
+
+    if (channels.includes(NotificationChannel.IN_APP)) {
+      const created = await this.repo.createMany([
+        {
+          userId,
+          type,
+          channel: NotificationChannel.IN_APP,
+          title,
+          body,
+          ...(dedupeKey ? { dedupeKey } : {}),
+        },
+      ]);
+      result.inApp = created > 0;
+    }
+
+    if (channels.includes(NotificationChannel.EMAIL)) {
+      result.email = await this.deliverEmail({
+        userId,
+        type,
+        title,
+        body,
+        ...(dedupeKey ? { dedupeKey } : {}),
+      });
+    }
+
+    if (channels.includes(NotificationChannel.PUSH)) {
+      const summary = await this.sendPush({
+        userId,
+        type,
+        title,
+        body,
+        ...(dedupeKey ? { dedupeKey } : {}),
+        ...(url ? { url } : {}),
+      });
+      result.push = summary.sent > 0;
+    }
+
+    return result;
+  }
+
+  /** Encola el email del usuario y registra el envío en `Notification(channel: EMAIL)`. */
+  private async deliverEmail(input: {
+    userId: string;
+    type: NotificationType;
+    title: string;
+    body: string;
+    dedupeKey?: string;
+  }): Promise<boolean> {
+    try {
+      if (input.dedupeKey) {
+        const alreadySent = await this.repo.existsByChannelAndDedupeKey({
+          userId: input.userId,
+          channel: NotificationChannel.EMAIL,
+          dedupeKey: input.dedupeKey,
+        });
+        if (alreadySent) return false;
+      }
+
+      const contact = await this.repo.findContactById(input.userId);
+      if (!contact) return false;
+
+      const email = renderEmail(contact.firstName, { title: input.title, body: input.body });
+      const jobKey = `${input.userId}-${input.type}-${input.dedupeKey ?? randomUUID()}`;
+      await this.emailEnqueuer(jobKey, { to: contact.email, ...email });
+
+      await this.repo.recordChannelDelivery({
+        userId: input.userId,
+        type: input.type,
+        channel: NotificationChannel.EMAIL,
+        title: input.title,
+        body: input.body,
+        ...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {}),
+      });
+      return true;
+    } catch (err) {
+      logger.warn(
+        { err, userId: input.userId, type: input.type },
+        'Error al encolar el email de la notificación',
+      );
+      return false;
+    }
+  }
 
   /**
    * Envía una notificación por el canal `PUSH` a todas las suscripciones del usuario:

@@ -12,6 +12,7 @@ import {
 import { exercisesRouter } from './modules/exercises/exercises.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { memberOnboardingRouter, memberTrainerRouter } from './modules/members/members.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { passwordRouter } from './modules/password/password.routes.js';
 import { adminPayrollRouter, payrollRouter } from './modules/payroll/payroll.routes.js';
 import { profileRouter, progressRouter } from './modules/progress/progress.routes.js';
@@ -58,6 +59,7 @@ apiRouter.use('/me/routines', routinesRouter);
 apiRouter.use('/me/history', historyRouter);
 apiRouter.use('/admin/prices', adminPricesRouter);
 apiRouter.use('/prices', pricesRouter);
+apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/push', pushRouter);
 apiRouter.use('/me/invoices', memberInvoicesRouter);
 apiRouter.use('/me/qr', memberQrRouter);
