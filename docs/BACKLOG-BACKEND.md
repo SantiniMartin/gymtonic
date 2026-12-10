@@ -102,7 +102,7 @@ KPIs del gimnasio y exportación a Excel.
 | Issue                                                      | Tarea                                 | Labels            | Estado       |
 | ---------------------------------------------------------- | ------------------------------------- | ----------------- | ------------ |
 | [#29](https://github.com/SantiniMartin/gymtonic/issues/29) | Dashboard de rendimiento del gimnasio | `backend` `admin` | ⬜ Pendiente |
-| [#30](https://github.com/SantiniMartin/gymtonic/issues/30) | Exportación de reportes a Excel       | `backend` `admin` | ⬜ Pendiente |
+| [#30](https://github.com/SantiniMartin/gymtonic/issues/30) | Exportación de reportes a Excel       | `backend` `admin` | ✅ Hecho     |
 
 ## Fase 10 · PWA (backend)
 
