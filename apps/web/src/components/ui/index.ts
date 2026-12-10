@@ -22,3 +22,4 @@ export {
   type DumbbellLoaderSize,
 } from './DumbbellLoader';
 export { ThemeToggle, type ThemeToggleProps } from './ThemeToggle';
+export { Alert, type AlertProps, type AlertVariant } from './Alert';
