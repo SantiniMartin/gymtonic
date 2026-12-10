@@ -2,7 +2,7 @@ name: Deploy Web (Azure Container Apps)
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - 'apps/web/**'
       - 'pnpm-lock.yaml'
