@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Smoke E2E', () => {
   test('la web carga y muestra la API en línea', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/ui-kit');
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Gym Tonic', exact: true }),

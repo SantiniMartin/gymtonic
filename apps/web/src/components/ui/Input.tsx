@@ -9,6 +9,8 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   leftAddon?: ReactNode;
   rightAddon?: ReactNode;
   mono?: boolean;
+  /** `lg`: campo de 52px con etiqueta de 14px, usado en las pantallas de acceso (Figma 01–03). */
+  fieldSize?: 'md' | 'lg';
   containerClassName?: string;
 }
 
@@ -22,6 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     leftAddon,
     rightAddon,
     mono = false,
+    fieldSize = 'md',
     className,
     containerClassName,
     ...rest
@@ -32,13 +35,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const inputId = id ?? generatedId;
   const errorId = error ? `${inputId}-error` : undefined;
   const hintId = !error && hint ? `${inputId}-hint` : undefined;
+  const isLarge = fieldSize === 'lg';
 
   return (
-    <div className={cn('flex w-full flex-col gap-1.5', containerClassName)}>
+    <div className={cn('flex w-full flex-col', isLarge ? 'gap-2' : 'gap-1.5', containerClassName)}>
       {(label || statusHint) && (
         <div className="flex items-center justify-between gap-2">
           {label && (
-            <label htmlFor={inputId} className="text-xs font-normal text-text-muted">
+            <label
+              htmlFor={inputId}
+              className={cn(
+                'font-normal',
+                isLarge ? 'text-sm text-text' : 'text-xs text-text-muted',
+              )}
+            >
               {label}
             </label>
           )}
@@ -50,7 +60,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
       <div
         className={cn(
-          'flex h-11 w-full items-center gap-2 rounded-[8px] border bg-field px-3.5 transition-colors focus-within:border-accent',
+          'flex w-full items-center gap-2 rounded-[8px] border bg-field transition-colors focus-within:border-accent',
+          isLarge ? 'h-[52px] px-4' : 'h-11 px-3.5',
           error ? 'border-danger-text/70' : 'border-border',
         )}
       >
