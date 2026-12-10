@@ -48,14 +48,43 @@ try {
   process.exit(1);
 }
 
+/**
+ * Resuelve el digest actual de `<registro>/<imagen>:latest` en GHCR (paquetes públicos).
+ * Desplegar por digest evita que Azure reutilice una `:latest` cacheada y sirva código viejo.
+ */
+async function resolveDigest(image) {
+  const [host, ...rest] = image.replace(/:latest$/, '').split('/');
+  const repo = rest.join('/');
+  const { token } = await (
+    await fetch(`https://${host}/token?scope=repository:${repo}:pull`)
+  ).json();
+  const res = await fetch(`https://${host}/v2/${repo}/manifests/latest`, {
+    method: 'HEAD',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: [
+        'application/vnd.oci.image.index.v1+json',
+        'application/vnd.oci.image.manifest.v1+json',
+        'application/vnd.docker.distribution.manifest.v2+json',
+        'application/vnd.docker.distribution.manifest.list.v2+json',
+      ].join(', '),
+    },
+  });
+  const digest = res.headers.get('docker-content-digest');
+  if (!res.ok || !digest)
+    throw new Error(`No se pudo resolver el digest de ${image} (${res.status})`);
+  return `${host}/${repo}@${digest}`;
+}
+
 // Un sufijo único fuerza una revisión nueva, así Azure vuelve a bajar la imagen aunque el tag sea `latest`.
 const suffix = `r${new Date().toISOString().replace(/\D/g, '').slice(2, 14)}`;
 
 let failed = false;
 for (const key of selected) {
   const { app, image, healthPath } = TARGETS[key];
-  console.log(`\n▶ ${key}: ${app} ← ${image}`);
   try {
+    const pinned = await resolveDigest(image);
+    console.log(`\n▶ ${key}: ${app} ← ${pinned}`);
     const fqdn = az([
       'containerapp',
       'update',
@@ -64,7 +93,7 @@ for (const key of selected) {
       '--resource-group',
       RESOURCE_GROUP,
       '--image',
-      image,
+      pinned,
       '--revision-suffix',
       suffix,
       '--query',
