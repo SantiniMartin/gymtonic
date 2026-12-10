@@ -23,6 +23,10 @@ tags:
     description: Inicio y cierre de sesión, renovación del token y perfil del usuario autenticado.
   - name: Contraseña
     description: Recuperación y cambio de contraseña.
+  - name: Sistema
+    description: Comprobación del estado de la API.
+  - name: Usuarios (admin)
+    description: ABM de usuarios. Solo para administradores.
 paths:
   /auth/login:
     post:
@@ -197,7 +201,338 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /health:
+    get:
+      tags: [Sistema]
+      summary: Comprobar que la API está viva
+      description: Liveness. Responde si el proceso está en pie.
+      security: []
+      responses:
+        '200':
+          description: La API responde.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  uptime:
+                    type: number
+                    description: Segundos que lleva encendido el proceso.
+                  timestamp:
+                    type: string
+                    format: date-time
+  /health/ready:
+    get:
+      tags: [Sistema]
+      summary: Comprobar que la API puede atender pedidos
+      description: Readiness. Verifica que la base de datos responde.
+      security: []
+      responses:
+        '200':
+          description: La API y la base de datos responden.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  db:
+                    type: string
+                    example: up
+        '503':
+          description: La base de datos no responde.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  db:
+                    type: string
+                    example: down
+  /admin/users:
+    get:
+      tags: [Usuarios (admin)]
+      summary: Listar usuarios
+      description: Listado paginado. Los filtros vacíos se ignoran. Solo administradores.
+      parameters:
+        - name: role
+          in: query
+          description: Filtrar por rol.
+          schema:
+            $ref: '#/components/schemas/Role'
+        - name: status
+          in: query
+          description: Filtrar por estado.
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: search
+          in: query
+          description: Texto libre para filtrar usuarios.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de usuarios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Usuarios (admin)]
+      summary: Crear un usuario
+      description: Si no se indica el rol, se crea como alumno (MEMBER). Solo administradores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                firstName:
+                  type: string
+                  maxLength: 100
+                lastName:
+                  type: string
+                  maxLength: 100
+                phone:
+                  type: string
+                  maxLength: 30
+                  nullable: true
+                role:
+                  type: string
+                  enum: [MEMBER, TRAINER, ADMIN]
+                  default: MEMBER
+      responses:
+        '201':
+          description: Usuario creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/users/{id}:
+    get:
+      tags: [Usuarios (admin)]
+      summary: Ver un usuario
+      description: Solo administradores.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Datos del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Usuarios (admin)]
+      summary: Editar los datos personales de un usuario
+      description: |
+        Reemplaza email, nombre, apellido y teléfono. El rol y el estado se cambian con sus
+        propios endpoints. Si no cambia ningún dato, no se modifica nada. Solo administradores.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, firstName, lastName]
+              properties:
+                email:
+                  type: string
+                  format: email
+                firstName:
+                  type: string
+                  maxLength: 100
+                lastName:
+                  type: string
+                  maxLength: 100
+                phone:
+                  type: string
+                  maxLength: 30
+                  nullable: true
+      responses:
+        '200':
+          description: Usuario actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Usuarios (admin)]
+      summary: Eliminar un usuario
+      description: |
+        Baja lógica: el usuario deja de aparecer pero sus datos se conservan.
+        Un administrador no puede eliminarse a sí mismo (403). Solo administradores.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Usuario eliminado.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/users/{id}/role:
+    patch:
+      tags: [Usuarios (admin)]
+      summary: Cambiar el rol de un usuario
+      description: |
+        Un administrador no puede cambiar su propio rol (403). Si el usuario ya tiene ese
+        rol, responde 409. Si deja de ser entrenador, `reassignStudentsTo` indica a qué
+        entrenador activo pasan sus alumnos. Solo administradores.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  $ref: '#/components/schemas/Role'
+                reassignStudentsTo:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: Solo si el usuario es entrenador. Debe ser otro entrenador activo.
+      responses:
+        '200':
+          description: Rol actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/users/{id}/status:
+    patch:
+      tags: [Usuarios (admin)]
+      summary: Activar o desactivar un usuario
+      description: |
+        Un administrador no puede cambiar su propio estado (403). Si el usuario ya está en
+        ese estado, responde 409. Solo administradores.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/UserStatus'
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Número de página, desde 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Cantidad de resultados por página (máximo 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: Id del usuario.
+      schema:
+        type: string
+        format: uuid
   securitySchemes:
     bearerAuth:
       type: http
@@ -210,6 +545,94 @@ components:
       name: gt_refresh
       description: Refresh token en cookie httpOnly. Lo setea el login y solo viaja a las rutas `/api/auth`.
   schemas:
+    Role:
+      type: string
+      enum: [MEMBER, TRAINER, ADMIN]
+      description: Rol del usuario (alumno, entrenador o administrador).
+    UserStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+    MemberProfile:
+      type: object
+      properties:
+        trainerId:
+          type: string
+          format: uuid
+          nullable: true
+        onboardingCompleted:
+          type: boolean
+        membershipStartDate:
+          type: string
+          format: date
+    TrainerProfile:
+      type: object
+      properties:
+        specialty:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        hourlyRate:
+          type: number
+        perStudentRate:
+          type: number
+        studentsCount:
+          type: integer
+          description: Cantidad de alumnos a cargo.
+    User:
+      type: object
+      description: Solo trae el perfil que corresponde al rol actual; nunca incluye la contraseña.
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        memberProfile:
+          nullable: true
+          description: Solo para alumnos; es null para los demás roles.
+          allOf:
+            - $ref: '#/components/schemas/MemberProfile'
+        trainerProfile:
+          nullable: true
+          description: Solo para entrenadores; es null para los demás roles.
+          allOf:
+            - $ref: '#/components/schemas/TrainerProfile'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PaginatedUsers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        total:
+          type: integer
+          description: Total de usuarios que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer
     Error:
       type: object
       required: [error]
@@ -254,8 +677,7 @@ components:
           type: string
           nullable: true
         role:
-          type: string
-          enum: [MEMBER, TRAINER, ADMIN]
+          $ref: '#/components/schemas/Role'
         onboardingCompleted:
           type: boolean
           nullable: true
@@ -289,6 +711,12 @@ components:
             $ref: '#/components/schemas/Error'
     NotFound:
       description: El recurso no existe, o no pertenece al usuario.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: El estado actual del recurso no permite la acción (por ejemplo, un email repetido).
       content:
         application/json:
           schema:
