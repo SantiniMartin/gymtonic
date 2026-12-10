@@ -28,6 +28,8 @@ function secret(name: string): string {
   return value;
 }
 
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
 export const env = {
   NODE_ENV: optional('NODE_ENV', 'development'),
   PORT: Number(optional('PORT', '4000')),
@@ -58,4 +60,7 @@ export const env = {
   VAPID_PUBLIC_KEY: optional('VAPID_PUBLIC_KEY', ''),
   VAPID_PRIVATE_KEY: optional('VAPID_PRIVATE_KEY', ''),
   VAPID_SUBJECT: optional('VAPID_SUBJECT', 'mailto:no-reply@gymtonic.local'),
+
+  /** Documentación Swagger en /api/docs. Por defecto activa, salvo en producción. */
+  DOCS_ENABLED: optional('DOCS_ENABLED', IS_PRODUCTION ? 'false' : 'true') !== 'false',
 };

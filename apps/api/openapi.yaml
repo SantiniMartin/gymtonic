@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: API de Gym Tonic
+  version: 0.1.0
+  description: |
+    API REST de Gym Tonic, la aplicación de gestión de gimnasio con tres roles:
+    alumno, entrenador y administrador.
+
+    **Autenticación:** casi todos los endpoints requieren un access token JWT en el
+    header `Authorization: Bearer <token>`. El token se obtiene con
+    `POST /api/auth/login` y dura 15 minutos. Para probarlo desde esta página, tocá
+    **Authorize** y pegá el token. Los endpoints públicos lo indican y no lo requieren.
+
+    **Errores:** todos los errores responden con el formato
+    `{ "error": { "code": "...", "message": "...", "details": [...] } }`.
+servers:
+  - url: /api
+    description: Servidor actual
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Inicio y cierre de sesión, renovación del token y perfil del usuario autenticado.
+  - name: Contraseña
+    description: Recuperación y cambio de contraseña.
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: |
+        Devuelve un access token y los datos del usuario, y guarda el refresh token en la
+        cookie httpOnly `gt_refresh`. Tras 10 intentos fallidos desde la misma IP en
+        15 minutos, bloquea los siguientes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        '200':
+          description: Sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Credenciales inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Demasiados intentos fallidos; probá de nuevo más tarde.
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Renovar el access token
+      description: |
+        Usa la cookie `gt_refresh` y la rota: devuelve un access token nuevo y una cookie nueva.
+        Si se reutiliza un refresh token ya rotado, se revoca toda la sesión.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Token renovado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Cookie ausente, inválida, vencida o ya usada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión
+      description: Revoca el refresh token y borra la cookie `gt_refresh`.
+      security: []
+      responses:
+        '204':
+          description: Sesión cerrada.
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Datos del usuario autenticado
+      responses:
+        '200':
+          description: Perfil del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/forgot-password:
+    post:
+      tags: [Contraseña]
+      summary: Pedir el enlace para restablecer la contraseña
+      description: |
+        Responde siempre lo mismo, exista o no el email, para no revelar qué cuentas existen.
+        Si el email está registrado, se envía un enlace de un solo uso que vence en 1 hora.
+        Limitado a 5 pedidos por IP cada 15 minutos.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Pedido recibido.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Si el email está registrado, te enviamos un enlace para restablecer la contraseña
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Demasiados pedidos; probá de nuevo más tarde.
+  /auth/reset-password:
+    post:
+      tags: [Contraseña]
+      summary: Restablecer la contraseña con el token del email
+      description: Cierra todas las sesiones del usuario (borra la cookie `gt_refresh`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token:
+                  type: string
+                  maxLength: 256
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+      responses:
+        '204':
+          description: Contraseña actualizada.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /auth/password:
+    patch:
+      tags: [Contraseña]
+      summary: Cambiar la contraseña del usuario logueado
+      description: Cierra las sesiones del usuario (borra la cookie `gt_refresh`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword:
+                  type: string
+                  maxLength: 128
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  description: Debe ser distinta de la actual.
+      responses:
+        '204':
+          description: Contraseña actualizada.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token JWT devuelto por `POST /api/auth/login`.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: gt_refresh
+      description: Refresh token en cookie httpOnly. Lo setea el login y solo viaja a las rutas `/api/auth`.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+              description: >-
+                Código del error: VALIDATION_ERROR, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN,
+                ONBOARDING_REQUIRED, NOT_FOUND, CONFLICT, PAYLOAD_TOO_LARGE, TOO_MANY_REQUESTS,
+                INTERNAL_ERROR o SERVICE_UNAVAILABLE.
+            message:
+              type: string
+              example: Datos inválidos
+            details:
+              type: array
+              items:
+                type: string
+              example:
+                - 'email: debe ser un email válido'
+              description: Detalle de cada campo inválido (solo en VALIDATION_ERROR).
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum: [MEMBER, TRAINER, ADMIN]
+        onboardingCompleted:
+          type: boolean
+          nullable: true
+          description: Solo para alumnos (MEMBER); es null para los demás roles.
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT de acceso, vence a los 15 minutos.
+        user:
+          $ref: '#/components/schemas/AuthUser'
+  responses:
+    ValidationError:
+      description: Datos inválidos o solicitud mal formada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: No autenticado, o token inválido o vencido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: El rol del usuario no tiene permiso para esta acción.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: El recurso no existe, o no pertenece al usuario.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
