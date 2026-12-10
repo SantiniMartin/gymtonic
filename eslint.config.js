@@ -21,7 +21,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['apps/api/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts'],
+    files: ['apps/api/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

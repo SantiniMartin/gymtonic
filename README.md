@@ -151,6 +151,14 @@ Dos Container Apps en el mismo entorno (`env-gymtonic`, grupo de recursos `rg-gy
 - **Web:** Next.js en modo `standalone`. El navegador solo habla con el web (mismo origen) y este reenvía `/api/*` a la API, así la cookie de refresh funciona sin CORS. La URL de la API se fija al compilar con el build-arg `API_INTERNAL_URL`.
 - **Base de datos:** Azure Database for PostgreSQL – Flexible Server (`gymtonic-pg-ms26`, SSL `require`, backups automáticos de 7 días).
 
+Publicar y actualizar: al hacer push a `develop` los workflows construyen y publican las imágenes en GHCR. Como el repo no tiene `AZURE_CREDENTIALS` (la suscripción de estudiante no permite crear el Service Principal), la actualización en Azure se hace con Azure CLI (`az login` previo):
+
+```bash
+pnpm deploy:azure        # API y web
+pnpm deploy:azure web    # solo el web
+pnpm deploy:azure api    # solo la API
+```
+
 Build local de la imagen web:
 
 ```bash
