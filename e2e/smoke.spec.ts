@@ -4,7 +4,9 @@ test.describe('Smoke E2E', () => {
   test('la web carga y muestra la API en línea', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Gym Tonic' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Gym Tonic', exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(/API en línea/i)).toBeVisible();
   });
 
