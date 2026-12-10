@@ -1,0 +1,71 @@
+tags:
+  - name: QR
+    description: Código QR de acceso del alumno y su rotación.
+paths:
+  /me/qr:
+    get:
+      tags: [QR]
+      summary: Obtener el QR de acceso del alumno
+      description: |
+        Devuelve un token de corta duración (alrededor de 60 segundos) que la app dibuja como
+        código QR. Hay que pedirlo de nuevo cuando vence. La respuesta nunca se guarda en
+        caché. Solo alumnos.
+      responses:
+        '200':
+          description: Token para dibujar el QR.
+          headers:
+            Cache-Control:
+              description: Siempre `private, no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/members/{id}/qr/rotate:
+    post:
+      tags: [QR]
+      summary: Rotar el secreto del QR de un alumno
+      description: |
+        Invalida todos los QR emitidos antes para ese alumno (por ejemplo, si le robaron
+        el teléfono). El alumno obtiene uno nuevo la próxima vez que abra su QR.
+        Solo administradores.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del alumno.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Secreto rotado.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    QrToken:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Contenido que se dibuja como código QR.
+        expiresAt:
+          type: string
+          format: date-time
+        expiresInSeconds:
+          type: integer
+          description: Segundos de vida del token desde que se emitió.
