@@ -4,8 +4,10 @@ App de gestión de gimnasio con tres roles (**alumno**, **entrenador** y **admin
 
 - **Plan completo:** [`docs/PLAN.md`](docs/PLAN.md)
 - **Backlog del backend (issues por fase):** [`docs/BACKLOG-BACKEND.md`](docs/BACKLOG-BACKEND.md)
+- **Backlog y plan del frontend:** [`docs/BACKLOG-FRONTEND.md`](docs/BACKLOG-FRONTEND.md) · [`PLAN-FRONTEND.md`](PLAN-FRONTEND.md)
 - **Arquitectura del backend (DTO + Repository):** [`docs/ARQUITECTURA-BACKEND.md`](docs/ARQUITECTURA-BACKEND.md)
 - **API en producción (Azure):** `https://gymtonic-api.lemonhill-a3b19c40.brazilsouth.azurecontainerapps.io/api/health/ready`
+- **Web en producción (Azure):** `https://gymtonic-web.lemonhill-a3b19c40.brazilsouth.azurecontainerapps.io` (más detalles en [Deploy](#deploy-azure))
 
 Ramas: `develop` (rama por defecto / integración) y `main` (estable). Las tareas se trabajan en `feature/<issue>-descripcion` desde `develop`.
 
@@ -14,8 +16,8 @@ Ramas: `develop` (rama por defecto / integración) y `main` (estable). Las tarea
 ## Stack
 
 - **API (`apps/api`):** Express 5 · TypeScript · Prisma 6 · PostgreSQL 16 · pino · argon2 · JWT · pdfkit · sharp · nodemailer · patrón DTO + Repository
-- **Web (`apps/web`):** React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · TanStack Query
-- **Testing y calidad:** Vitest + Supertest (70 archivos / 790 tests) · Playwright E2E · ESLint · Prettier
+- **Web (`apps/web`):** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4 con tokens de diseño `--gt-*` · lucide-react. Sesión con access token en memoria + refresh en cookie httpOnly; las llamadas van a `/api/*` del mismo origen y Next las reenvía a la API (rewrites)
+- **Testing y calidad:** Vitest + Supertest en la API (84 archivos / 886 tests) · Vitest + Testing Library en el web (6 archivos / 47 tests) · Playwright E2E · ESLint · Prettier
 - **Infra local:** Docker Compose (PostgreSQL 16, Redis 7, Mailhog)
 - **CI / CD y Cloud:** GitHub Actions (`ci.yml` con lint, Prettier, typecheck, Vitest, Prisma + PostgreSQL, audit y Playwright E2E) · Dockerfile multi-stage + GHCR · Azure Container Apps + Azure Database for PostgreSQL Flexible Server (`brazilsouth`)
 
@@ -26,7 +28,8 @@ Ramas: `develop` (rama por defecto / integración) y `main` (estable). Las tarea
 ```text
 .github/workflows/
   ci.yml                CI: format, lint, typecheck, tests, Prisma/Postgres, audit y E2E
-  deploy-api.yml        CD: build Docker multi-stage → GHCR → Azure Container Apps
+  deploy-api.yml        CD de la API: build Docker multi-stage → GHCR → Azure Container Apps
+  deploy-web.yml        CD del web: build Docker (Next standalone) → GHCR → Azure Container Apps
 apps/
   api/                  API REST (Express 5 + Prisma 6)
     Dockerfile          Imagen multi-stage con prisma migrate deploy al arrancar
@@ -39,8 +42,15 @@ apps/
                         notifications, password, payroll, prices, progress, qr,
                         routines, schedules, shifts, trainer-students, trainers, users
     test/               tests unitarios y de integración HTTP
-  web/                  Frontend (React + Vite)
-e2e/                    Tests end-to-end con Playwright
+  web/                  Frontend (Next.js 16, App Router)
+    Dockerfile          Imagen multi-stage (salida `standalone`) para Azure Container Apps
+    public/assets/      Imágenes y marca
+    src/
+      app/              Rutas: login, forgot/reset-password, onboarding, member, trainer, admin, ui-kit
+      components/       AppShell, AccountModal, ThemeSwitch, ui/ (kit), auth/, schedule/
+      lib/              api (fetch + refresh), auth-context, theme-context, navegación y utilidades
+    test/               Tests unitarios (Vitest + Testing Library)
+e2e/                    Tests end-to-end con Playwright (smoke, auth, onboarding)
 docs/                   Plan, backlog y guía de arquitectura
 ```
 
@@ -65,11 +75,11 @@ pnpm db:seed
 pnpm dev
 ```
 
-- **Web:** http://localhost:5173
+- **Web:** http://localhost:5173 (redirige a `/login`)
 - **API:** http://localhost:4000/api (salud: `/api/health` y `/api/health/ready`)
 - **Mailhog (emails de desarrollo):** http://localhost:8025
 
-> Si ya tenés un PostgreSQL local ocupando el puerto `5432`, podés mapear el de Docker a `5433` en un archivo local `docker-compose.override.yml` (ignorado por git) y actualizar el puerto en `apps/api/.env`.
+> Si ya tenés un PostgreSQL, Redis u otro servicio local ocupando los puertos `5432` o `6379`, mapeá los de Docker a otros (por ejemplo `5434` y `6380`) en un archivo local `docker-compose.override.yml` (ignorado por git) y actualizá los puertos en `apps/api/.env`.
 
 ---
 
@@ -114,7 +124,7 @@ Contraseña de todos: `Gymtonic123`
 
 | Comando                        | Descripción                            |
 | ------------------------------ | -------------------------------------- |
-| `pnpm dev`                     | API y Web en modo desarrollo           |
+| `pnpm dev`                     | API (4000) y Web (5173) en desarrollo  |
 | `pnpm build`                   | Build de todos los paquetes            |
 | `pnpm typecheck`               | Chequeo de tipos (TypeScript)          |
 | `pnpm lint`                    | ESLint en todo el monorepo             |
@@ -130,15 +140,36 @@ Contraseña de todos: `Gymtonic123`
 
 ## Deploy (Azure)
 
-La API se empaqueta con [`apps/api/Dockerfile`](apps/api/Dockerfile) (multi-stage sobre `node:22-alpine`), aplicando `prisma migrate deploy` automáticamente en cada arranque mediante `docker-entrypoint.sh`.
+Dos Container Apps en el mismo entorno (`env-gymtonic`, grupo de recursos `rg-gymtonic`), con imágenes publicadas en GitHub Container Registry:
 
-- **Registro de imágenes:** GitHub Container Registry (`ghcr.io/santinimartin/gymtonic-api`)
-- **Compute:** Azure Container Apps (`gymtonic-api`, escala `0 → 2`, HTTPS automático)
-- **Base de datos:** Azure Database for PostgreSQL – Flexible Server (`gymtonic-pg-ms26`, SSL `require`, backups automáticos de 7 días)
+| Servicio | Imagen                               | Dockerfile                                   | Workflow                                             |
+| -------- | ------------------------------------ | -------------------------------------------- | ---------------------------------------------------- |
+| API      | `ghcr.io/santinimartin/gymtonic-api` | [`apps/api/Dockerfile`](apps/api/Dockerfile) | [`deploy-api.yml`](.github/workflows/deploy-api.yml) |
+| Web      | `ghcr.io/santinimartin/gymtonic-web` | [`apps/web/Dockerfile`](apps/web/Dockerfile) | [`deploy-web.yml`](.github/workflows/deploy-web.yml) |
+
+- **API:** multi-stage sobre `node:22-alpine`; aplica `prisma migrate deploy` en cada arranque (`docker-entrypoint.sh`). Escala `0 → 2`, HTTPS automático.
+- **Web:** Next.js en modo `standalone`. El navegador solo habla con el web (mismo origen) y este reenvía `/api/*` a la API, así la cookie de refresh funciona sin CORS. La URL de la API se fija al compilar con el build-arg `API_INTERNAL_URL`.
+- **Base de datos:** Azure Database for PostgreSQL – Flexible Server (`gymtonic-pg-ms26`, SSL `require`, backups automáticos de 7 días).
+
+Publicar y actualizar: al hacer push a `develop` los workflows construyen y publican las imágenes en GHCR. Como el repo no tiene `AZURE_CREDENTIALS` (la suscripción de estudiante no permite crear el Service Principal), la actualización en Azure se hace con Azure CLI (`az login` previo):
+
+```bash
+pnpm deploy:azure        # API y web
+pnpm deploy:azure web    # solo el web
+pnpm deploy:azure api    # solo la API
+```
+
+Build local de la imagen web:
+
+```bash
+docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-de-la-api> -t gymtonic-web .
+```
 
 ---
 
-## Avance del backend (28 / 35 issues)
+## Avance
+
+### Backend (33 / 35 issues)
 
 - [x] **Fase 1:** monorepo, Docker Compose, ESLint/Prettier, schema de Prisma y seed
 - [x] **Fase 2:** auth JWT/refresh, RBAC, recuperación de contraseña, auditoría y ABM de usuarios
@@ -146,8 +177,16 @@ La API se empaqueta con [`apps/api/Dockerfile`](apps/api/Dockerfile) (multi-stag
 - [x] **Fase 4:** ExerciseDB proxy/caché y rutinas (alumno, entrenador, historial y PDF)
 - [x] **Fase 5:** línea de progreso del alumno
 - [x] **Fase 6:** precios, generación de cuotas, pagos manuales/reintegros, checkout simulado + webhook HMAC y estado de cuenta
-- [ ] **Fase 7:** acceso por QR con morosidad y avisos _(hecho `#22`, `#23`, `#25`; falta `#24`)_
+- [x] **Fase 7:** acceso por QR con morosidad, notificaciones y avisos
 - [x] **Fase 8:** fichaje de entrenadores, salario y nómina admin
-- [ ] **Fase 9:** dashboard y exportación a Excel _(`#29`, `#30`)_
-- [ ] **Fase 10:** PWA backend _(`#31`, `#32`)_
-- [ ] **Fase 11:** calidad y deploy _(hecho CI `#35` y deploy Azure `#36`; falta Swagger `#33` y tests DB `#34`)_
+- [x] **Fase 9:** dashboard y exportación a Excel
+- [x] **Fase 10:** PWA backend (Web Push y sincronización offline)
+- [ ] **Fase 11:** calidad y deploy _(hecho CI `#35` y deploy Azure `#36`; falta Swagger `#33` y tests con DB `#34`)_
+
+### Frontend (Next.js)
+
+- [x] Base Next.js, tokens de diseño y kit de UI (`/ui-kit`)
+- [x] Autenticación, AppShell por rol y pantallas de login, recuperar y restablecer contraseña
+- [x] Onboarding del alumno en 2 pasos (horarios + entrenador)
+- [ ] Home del alumno con QR rotativo, rutinas, progreso, horarios y cuotas
+- [ ] Paneles de entrenador (alumnos, rutinas, turnos, sueldo) y administrador (dashboard, usuarios, pagos, nómina, acceso, auditoría)

@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/coverage
+**/.next
+.env
+.env.*
+!.env.example
+docker-compose*.yml
+apps/api
+docs
+e2e
+playwright-report
+test-results
+*.log
