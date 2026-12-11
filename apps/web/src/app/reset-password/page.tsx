@@ -3,11 +3,11 @@
 import { Suspense, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Check } from 'lucide-react';
 import { api, ApiError, describeApiError } from '@/lib/api';
-import { evaluatePassword, PASSWORD_MAX_LENGTH, type PasswordLevel } from '@/lib/password-strength';
+import { evaluatePassword, PASSWORD_MAX_LENGTH } from '@/lib/password-strength';
 import { AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
-import { Alert, Button, cn, Input } from '@/components/ui';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
+import { Alert, Button, Input } from '@/components/ui';
 
 const PANEL = {
   tag: 'FUERZA · CONSTANCIA · PROGRESO',
@@ -15,13 +15,6 @@ const PANEL = {
   headline: ['Un nuevo comienzo.', 'La misma fuerza.'],
   body: ['Recuperá tu acceso. Volvé a enfocarte en vos.'],
 } as const;
-
-const BAR_COLOR: Record<PasswordLevel, string> = {
-  empty: 'bg-transparent',
-  weak: 'bg-danger-text',
-  medium: 'bg-warning-text',
-  strong: 'bg-accent-text',
-};
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -133,40 +126,7 @@ function ResetPasswordForm() {
         rightAddon={toggle}
       />
 
-      <div id="password-strength" className="flex flex-col gap-2.5" aria-live="polite">
-        <div className="flex items-start justify-between gap-2.5 text-[13px] leading-[1.45] text-text-muted">
-          <span>Nivel de seguridad</span>
-          <span className="whitespace-nowrap">
-            {strength.label} ({strength.metCount}/{strength.rules.length} requisitos)
-          </span>
-        </div>
-        <div className="h-0.5 w-full overflow-hidden rounded-[3px] bg-border">
-          <div
-            className={cn('h-full rounded-[3px] transition-[width]', BAR_COLOR[strength.level])}
-            style={{ width: `${(strength.metCount / strength.rules.length) * 100}%` }}
-          />
-        </div>
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-[1.45]">
-          {strength.rules.map((rule) => (
-            <li
-              key={rule.id}
-              className={cn(
-                'flex items-center gap-1',
-                rule.met ? 'text-text-secondary' : 'text-text-muted',
-              )}
-            >
-              <Check
-                aria-hidden="true"
-                className={cn('size-3', rule.met ? 'text-accent-text' : 'opacity-30')}
-              />
-              <span>
-                {rule.label}
-                <span className="sr-only">{rule.met ? ' (cumplido)' : ' (pendiente)'}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <PasswordStrengthMeter id="password-strength" strength={strength} />
 
       <Input
         fieldSize="lg"
