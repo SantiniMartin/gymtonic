@@ -339,7 +339,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: El alumno no existe.
+          description: El alumno no existe, o algún ejercicio no está en el catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: ExerciseDB no está disponible y algún ejercicio no está guardado localmente.
           content:
             application/json:
               schema:
@@ -418,7 +424,17 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: La rutina no existe o es de otro entrenador, o algún ejercicio no está en el catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: ExerciseDB no está disponible y algún ejercicio no está guardado localmente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags: [Rutinas (entrenador)]
       summary: Eliminar una rutina
