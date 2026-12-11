@@ -1,0 +1,725 @@
+tags:
+  - name: Rutinas (alumno)
+    description: Rutinas del alumno, checks de ejercicios (con sincronización offline) e historial. Solo alumnos con el onboarding completo.
+  - name: Rutinas (entrenador)
+    description: Alta, edición y baja de las rutinas que arma el entrenador para sus alumnos. Solo entrenadores.
+paths:
+  /me/routines:
+    get:
+      tags: [Rutinas (alumno)]
+      summary: Ver mis rutinas activas
+      description: |
+        Rutinas activas del alumno autenticado, con sus días y ejercicios. Solo alumnos que
+        completaron el onboarding (si no, responde 403 con el código `ONBOARDING_REQUIRED`).
+      responses:
+        '200':
+          description: Rutinas activas del alumno.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Routine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/routines/{id}:
+    get:
+      tags: [Rutinas (alumno)]
+      summary: Ver una de mis rutinas
+      description: Si la rutina no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '200':
+          description: Rutina con sus días y ejercicios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/routines/{id}/pdf:
+    get:
+      tags: [Rutinas (alumno)]
+      summary: Descargar una de mis rutinas en PDF
+      description: |
+        Devuelve el archivo como descarga (`Content-Disposition: attachment`) y no se guarda
+        en caché. Si la rutina no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '200':
+          description: Archivo PDF de la rutina.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/routines/checks:
+    post:
+      tags: [Rutinas (alumno)]
+      summary: Marcar un ejercicio o un día como hecho
+      description: |
+        Sin `routineExerciseId` se marca el día completo. Con `clientId` es idempotente: si
+        ya existe un check con ese identificador, no crea otro y devuelve el anterior con 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [routineDayId]
+              properties:
+                routineDayId:
+                  type: string
+                  format: uuid
+                routineExerciseId:
+                  type: string
+                  format: uuid
+                  nullable: true
+                clientId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  nullable: true
+                  description: Identificador que genera el cliente para no duplicar el check si reintenta.
+      responses:
+        '200':
+          description: El check ya existía (mismo `clientId`); se devuelve el anterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineCheck'
+        '201':
+          description: Check creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineCheck'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: El día de rutina no existe (o no es del alumno), o el ejercicio no está en ese día.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/routines/checks/batch:
+    post:
+      tags: [Rutinas (alumno)]
+      summary: Sincronizar un lote de checks hechos sin conexión
+      description: |
+        Pensado para la app cuando vuelve la conexión. Es idempotente por `clientId`: si se
+        reenvía el mismo lote, no se crea ningún check nuevo y se devuelven los existentes. Los
+        `clientId` repetidos dentro del mismo lote se cuentan una sola vez. Si algún día o
+        ejercicio no corresponde al alumno, falla todo el lote con 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [checks]
+              properties:
+                checks:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [clientId, routineDayId]
+                    properties:
+                      clientId:
+                        type: string
+                        minLength: 1
+                        maxLength: 64
+                      routineDayId:
+                        type: string
+                        format: uuid
+                      routineExerciseId:
+                        type: string
+                        format: uuid
+                        nullable: true
+                      completedAt:
+                        type: string
+                        format: date-time
+                        description: Cuándo se hizo en el dispositivo. No puede ser futuro (se toleran unos minutos de diferencia de reloj).
+      responses:
+        '200':
+          description: Todo el lote ya estaba sincronizado; no se creó nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchRoutineChecksResponse'
+        '201':
+          description: Se creó al menos un check nuevo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchRoutineChecksResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Un día de rutina no existe (o no es del alumno), o un ejercicio no está en el día indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/routines/checks/{id}:
+    delete:
+      tags: [Rutinas (alumno)]
+      summary: Desmarcar un check
+      description: Si el check no existe o es de otro alumno, responde 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del check.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Check eliminado.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/history:
+    get:
+      tags: [Rutinas (alumno)]
+      summary: Ver mi historial de entrenamientos
+      description: |
+        Checks del alumno agrupados por fecha y, dentro de cada fecha, por rutina, con los
+        más recientes primero. Las dos fechas son opcionales.
+      parameters:
+        - name: from
+          in: query
+          description: Desde esta fecha (YYYY-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Hasta esta fecha (YYYY-MM-DD). No puede ser anterior a `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Historial agrupado por fecha.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoutineHistoryDay'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /trainer/routines:
+    get:
+      tags: [Rutinas (entrenador)]
+      summary: Listar las rutinas que armé
+      description: Solo trae las rutinas del entrenador autenticado. Los filtros son opcionales.
+      parameters:
+        - name: memberId
+          in: query
+          description: Filtrar por alumno.
+          schema:
+            type: string
+            format: uuid
+        - name: active
+          in: query
+          description: Filtrar por rutinas activas o inactivas.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Rutinas del entrenador.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrainerRoutine'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Rutinas (entrenador)]
+      summary: Crear una rutina para un alumno
+      description: |
+        El entrenador solo puede asignar rutinas a sus propios alumnos (si no, responde 403).
+        Si la rutina queda activa, el alumno recibe una notificación.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId, name, days]
+              properties:
+                memberId:
+                  type: string
+                  format: uuid
+                  description: Alumno al que se le asigna la rutina.
+                name:
+                  type: string
+                  maxLength: 120
+                description:
+                  type: string
+                  maxLength: 1000
+                  nullable: true
+                startDate:
+                  type: string
+                  format: date
+                endDate:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: No puede ser anterior a `startDate`.
+                active:
+                  type: boolean
+                  default: true
+                days:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/RoutineDayInput'
+      responses:
+        '201':
+          description: Rutina creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerRoutine'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: El usuario no es entrenador, o el alumno no es de este entrenador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: El alumno no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /trainer/routines/{id}:
+    get:
+      tags: [Rutinas (entrenador)]
+      summary: Ver una rutina que armé
+      description: Si la rutina no existe o es de otro entrenador, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '200':
+          description: Rutina con sus días y ejercicios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerRoutine'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Rutinas (entrenador)]
+      summary: Editar una rutina
+      description: |
+        Todos los campos son opcionales, pero hay que enviar al menos uno. La fecha de fin
+        no puede quedar anterior a la de inicio. Si la rutina no existe o es de otro
+        entrenador, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  maxLength: 120
+                description:
+                  type: string
+                  maxLength: 1000
+                  nullable: true
+                startDate:
+                  type: string
+                  format: date
+                endDate:
+                  type: string
+                  format: date
+                  nullable: true
+                active:
+                  type: boolean
+                days:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/RoutineDayInput'
+      responses:
+        '200':
+          description: Rutina actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerRoutine'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Rutinas (entrenador)]
+      summary: Eliminar una rutina
+      description: Si la rutina no existe o es de otro entrenador, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '204':
+          description: Rutina eliminada.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /trainer/routines/{id}/pdf:
+    get:
+      tags: [Rutinas (entrenador)]
+      summary: Descargar una rutina que armé en PDF
+      description: |
+        Devuelve el archivo como descarga y no se guarda en caché. Si la rutina no existe o
+        es de otro entrenador, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '200':
+          description: Archivo PDF de la rutina.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  parameters:
+    RoutineId:
+      name: id
+      in: path
+      required: true
+      description: Id de la rutina.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    RoutineExerciseInfo:
+      type: object
+      description: Datos del ejercicio, tomados del catálogo de ejercicios.
+      properties:
+        externalId:
+          type: string
+        name:
+          type: string
+        gifUrl:
+          type: string
+          nullable: true
+        targetMuscles:
+          type: array
+          items:
+            type: string
+        bodyParts:
+          type: array
+          items:
+            type: string
+        equipments:
+          type: array
+          items:
+            type: string
+        secondaryMuscles:
+          type: array
+          items:
+            type: string
+        instructions:
+          description: Instrucciones del ejercicio, tal como las trae el catálogo.
+    RoutineExercise:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+        sets:
+          type: integer
+          description: Series.
+        reps:
+          type: string
+          description: Repeticiones (texto, por ejemplo `12` o `8-10`).
+        restSec:
+          type: integer
+          nullable: true
+          description: Descanso entre series, en segundos.
+        weightKg:
+          type: number
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        exercise:
+          $ref: '#/components/schemas/RoutineExerciseInfo'
+    RoutineDay:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          nullable: true
+          description: Día de la semana, de 0 a 6.
+        title:
+          type: string
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineExercise'
+    Routine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineDay'
+    TrainerRoutine:
+      type: object
+      description: Igual que una rutina del alumno, más el alumno al que pertenece y si está activa.
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        active:
+          type: boolean
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineDay'
+    RoutineDayInput:
+      type: object
+      required: [title, exercises]
+      properties:
+        title:
+          type: string
+          maxLength: 120
+        order:
+          type: integer
+          minimum: 1
+          description: Si no se envía, se usa la posición en la lista. No puede repetirse entre días.
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          nullable: true
+        exercises:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RoutineExerciseInput'
+    RoutineExerciseInput:
+      type: object
+      required: [exerciseExternalId, sets, reps]
+      properties:
+        exerciseExternalId:
+          type: string
+          maxLength: 100
+          description: Identificador del ejercicio en el catálogo.
+        order:
+          type: integer
+          minimum: 1
+          description: Si no se envía, se usa la posición en la lista.
+        sets:
+          type: integer
+          minimum: 1
+          maximum: 100
+        reps:
+          type: string
+          maxLength: 20
+        restSec:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          nullable: true
+        weightKg:
+          type: number
+          minimum: 0
+          maximum: 1000
+          nullable: true
+        notes:
+          type: string
+          maxLength: 500
+          nullable: true
+    RoutineCheck:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+        routine:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        day:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+        exercise:
+          type: object
+          nullable: true
+          description: Es null si se marcó el día completo.
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+    BatchRoutineChecksResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          description: Un check por cada elemento del lote, en el mismo orden.
+          items:
+            $ref: '#/components/schemas/RoutineCheck'
+        createdCount:
+          type: integer
+          description: Checks nuevos que se crearon.
+        existingCount:
+          type: integer
+          description: Elementos del lote que ya estaban sincronizados.
+    RoutineHistoryDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        routines:
+          type: array
+          items:
+            type: object
+            properties:
+              routineId:
+                type: string
+                format: uuid
+              routineName:
+                type: string
+              checks:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoutineCheck'
