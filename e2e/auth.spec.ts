@@ -50,7 +50,8 @@ test.describe('Autenticación y redirección por rol', () => {
   test('el socio entra a /member y no puede ver rutas de otro rol', async ({ page }) => {
     await login(page, USERS.member);
     await expect(page).toHaveURL(/\/member$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Inicio y mi QR' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /A darlo todo/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mi pase de ingreso' })).toBeVisible();
 
     await page.goto('/admin/users');
     await expect(page).toHaveURL(/\/member$/);
