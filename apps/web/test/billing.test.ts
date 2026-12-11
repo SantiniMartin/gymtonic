@@ -7,8 +7,7 @@ import {
   unpaidInvoices,
 } from '@/lib/billing';
 import type { Invoice } from '@/lib/home';
-// Contrato real de la API: lo que firma el web tiene que validarlo el backend.
-import { verifyWebhookSignature } from '../../api/src/modules/billing/webhook-signature';
+import crypto from 'node:crypto';
 import {
   DEFAULT_WEBHOOK_SECRET,
   buildSignedWebhook,
@@ -23,6 +22,26 @@ const inv = (id: string, dueDate: string, status: Invoice['status']): Invoice =>
   status,
   paidAt: status === 'PAID' ? '2026-12-03T15:00:00.000Z' : null,
 });
+
+/**
+ * Verificador equivalente al de la API (`webhook-signature.ts`). No se importa de `apps/api`
+ * porque la imagen Docker del web no incluye esa carpeta y `next build` también compila los tests.
+ */
+function verifyWebhookSignature(input: {
+  xSignature: string;
+  xRequestId: string;
+  dataId: string;
+  secret: string;
+}): boolean {
+  const ts = /ts=([^,]+)/.exec(input.xSignature)?.[1];
+  const v1 = /v1=([0-9a-f]{64})/i.exec(input.xSignature)?.[1];
+  if (!ts || !v1) return false;
+  const expected = crypto
+    .createHmac('sha256', input.secret)
+    .update(`id:${input.dataId};request-id:${input.xRequestId};ts:${ts};`)
+    .digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(v1.toLowerCase(), 'hex'), Buffer.from(expected, 'hex'));
+}
 
 describe('billing helpers', () => {
   it('periodLabel', () => {
@@ -55,7 +74,7 @@ describe('billing helpers', () => {
 });
 
 describe('firma del webhook simulado', () => {
-  it('la API la acepta con el mismo secreto', () => {
+  it('cumple el formato que valida la API con el mismo secreto', () => {
     const secret = 'secreto-de-prueba';
     const { headers, body } = buildSignedWebhook({
       externalId: 'sim-pay-1',
