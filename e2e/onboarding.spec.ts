@@ -85,7 +85,8 @@ test.describe('Onboarding del socio', () => {
 
     await finish.click();
     await expect(page).toHaveURL(/\/member$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Inicio y mi QR' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /A darlo todo/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mi pase de ingreso' })).toBeVisible();
 
     // Ya no vuelve al onboarding, ni siquiera entrando a mano.
     await page.goto('/onboarding');
