@@ -49,6 +49,8 @@ export interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: BodyInit | null;
   /** Si es `false`, no se envía el Bearer ni se intenta refrescar ante un 401. Por defecto `true`. */
   auth?: boolean;
+  /** Prefijo de la URL. Por defecto `/api` (proxy a la API); `''` para endpoints propios del web. */
+  baseUrl?: string;
 }
 
 /** Endpoints donde un 401 es una respuesta esperada y no tiene sentido refrescar la sesión. */
@@ -96,7 +98,7 @@ async function parseBody(res: Response): Promise<unknown> {
 }
 
 async function request<T>(path: string, options: ApiOptions): Promise<T> {
-  const { json, body, auth = true, headers, ...init } = options;
+  const { json, body, auth = true, baseUrl = '/api', headers, ...init } = options;
   const finalHeaders = new Headers(headers);
 
   let finalBody: BodyInit | null | undefined = body;
@@ -110,7 +112,7 @@ async function request<T>(path: string, options: ApiOptions): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       credentials: 'include',
       ...init,
       headers: finalHeaders,

@@ -25,6 +25,9 @@ RUN pnpm --filter @gymtonic/web build
 FROM node:22-alpine AS runner
 WORKDIR /app
 
+# En ejecución, el endpoint de pago simulado (/billing/simulate) también necesita llegar a la API.
+ARG API_INTERNAL_URL
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=5173
