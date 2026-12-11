@@ -1,5 +1,5 @@
 import { ImageOff } from 'lucide-react';
-import { label, type RoutineExercise } from '@/lib/routines';
+import { cleanStep, label, type RoutineExercise } from '@/lib/routines';
 import { cn } from '@/components/ui';
 
 function Chip({ children, strong }: { children: string; strong?: boolean }) {
@@ -65,7 +65,7 @@ export function ExerciseDetail({ item }: { item: RoutineExercise }) {
               >
                 {i + 1}
               </span>
-              <span>{step}</span>
+              <span>{cleanStep(step)}</span>
             </li>
           ))}
         </ol>
