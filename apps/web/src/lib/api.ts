@@ -181,6 +181,41 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
 }
 
+/** Descarga un archivo binario autenticado (por ejemplo un PDF). Reintenta una vez tras un 401. */
+export async function apiBlob(path: string): Promise<{ blob: Blob; filename: string | null }> {
+  const attempt = async () => {
+    const headers = new Headers();
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    try {
+      return await fetch(`/api${path}`, { credentials: 'include', headers });
+    } catch {
+      throw new ApiError(0, 'No se pudo conectar con el servidor', 'NETWORK_ERROR');
+    }
+  };
+
+  let res = await attempt();
+  if (res.status === 401) {
+    try {
+      emitSession((await refreshSession()).user);
+    } catch {
+      emitSession(null);
+      throw new ApiError(401, 'Tu sesión venció', 'UNAUTHORIZED');
+    }
+    res = await attempt();
+  }
+  if (!res.ok) {
+    const data = (await parseBody(res)) as { error?: { code?: string; message?: string } } | null;
+    throw new ApiError(
+      res.status,
+      data?.error?.message || res.statusText || 'Error',
+      data?.error?.code,
+    );
+  }
+
+  const match = /filename="?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') ?? '');
+  return { blob: await res.blob(), filename: match?.[1] ?? null };
+}
+
 /** Mensaje legible en español para mostrar en la interfaz. */
 export function describeApiError(err: unknown, fallback = 'Ocurrió un error inesperado'): string {
   if (!(err instanceof ApiError)) return fallback;

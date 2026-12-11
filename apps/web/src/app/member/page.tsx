@@ -18,19 +18,20 @@ import {
   pickTodayWorkout,
   summarizeMembership,
   summarizeWeight,
-  type HistoryDateGroup,
+  type HistoryCheck,
   type Invoice,
   type ProgressEntry,
   type Routine,
   type WeeklySlot,
 } from '@/lib/home';
+import { fetchChecks } from '@/lib/routines';
 import { dayName } from '@/lib/schedule';
 
 interface HomeData {
   invoices: Invoice[] | null;
   progress: ProgressEntry[] | null;
   routines: Routine[] | null;
-  checksToday: HistoryDateGroup[] | null;
+  checksToday: HistoryCheck[] | null;
   schedules: WeeklySlot[] | null;
 }
 
@@ -56,7 +57,7 @@ export default function MemberHomePage() {
       api<Invoice[]>('/me/invoices'),
       api<ProgressEntry[]>('/me/progress'),
       api<Routine[]>('/me/routines'),
-      api<HistoryDateGroup[]>(`/me/history?from=${today}&to=${today}`),
+      fetchChecks(today, today),
       api<WeeklySlot[]>('/me/schedules'),
     ]).then(([invoices, progress, routines, checksToday, schedules]) => {
       if (cancelled) return;
@@ -85,8 +86,7 @@ export default function MemberHomePage() {
   );
   const workout = useMemo(() => {
     if (!data.routines) return null;
-    const checks = (data.checksToday ?? []).flatMap((g) => g.routines.flatMap((r) => r.checks));
-    return pickTodayWorkout(data.routines, checks, now);
+    return pickTodayWorkout(data.routines, data.checksToday ?? [], now);
   }, [data.routines, data.checksToday, now]);
   const nextSession = useMemo(
     () => (data.schedules ? pickNextSession(data.schedules, now) : null),
