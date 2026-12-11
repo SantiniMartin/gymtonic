@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adherence,
+  cleanStep,
   buildSessions,
   dayProgress,
   defaultDay,
@@ -139,6 +140,20 @@ describe('historial', () => {
   it('un día incompleto baja la adherencia', () => {
     const a = adherence(buildSessions([checks[0]!], [routine]));
     expect(a).toMatchObject({ done: 1, planned: 2, percent: 50 });
+  });
+});
+
+describe('cleanStep', () => {
+  it('quita el prefijo "Step:N" de ExerciseDB', () => {
+    expect(cleanStep('Step:1 Apoyá la barra sobre los trapecios.')).toBe(
+      'Apoyá la barra sobre los trapecios.',
+    );
+    expect(cleanStep('Step:12 Subí.')).toBe('Subí.');
+    expect(cleanStep('step: 2 - Bajá')).toBe('Bajá');
+  });
+  it('no toca los pasos sin prefijo', () => {
+    expect(cleanStep('Ajustá el rodillo.')).toBe('Ajustá el rodillo.');
+    expect(cleanStep('Stepping forward, apoyá.')).toBe('Stepping forward, apoyá.');
   });
 });
 
