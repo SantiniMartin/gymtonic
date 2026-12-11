@@ -8,7 +8,8 @@ import { useAuth } from '@/lib/auth-context';
 import { ROLE_LABEL } from '@/lib/auth-routes';
 import { getInitials, isNavItemActive, NAVIGATION, type NavItem } from '@/lib/navigation';
 import { cn, Drawer } from '@/components/ui';
-import { AccountModal } from './AccountModal';
+import { AccountSecurityModal } from './AccountSecurityModal';
+import { NotificationsPopover } from './NotificationsPopover';
 import { ThemeSwitch } from './ThemeSwitch';
 
 function SidebarLink({
@@ -61,12 +62,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileItems = nav.items.filter((item) => item.mobileLabel);
   const subtitle = `${ROLE_LABEL[user.role]} · Activo`;
 
-  const handleLogout = async () => {
+  const handleLogout = async (destination = '/login') => {
     setLoggingOut(true);
     await logout();
     setAccountOpen(false);
     setLoggingOut(false);
-    router.replace('/login');
+    router.replace(destination);
   };
 
   const navList = (onNavigate?: () => void) => (
@@ -160,6 +161,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </header>
 
+      {/* Avisos (una sola instancia): junto al avatar en mobile; arriba a la derecha en desktop (Figma 23). */}
+      <div className="fixed top-3 right-[68px] z-40 md:top-6 md:right-6 lg:right-10">
+        <NotificationsPopover role={user.role} />
+      </div>
+
       <main
         className={cn(
           'md:pl-60',
@@ -210,12 +216,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Drawer>
       )}
 
-      <AccountModal
+      <AccountSecurityModal
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         user={user}
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
+        onPasswordChanged={() => void handleLogout('/login?reset=1')}
       />
     </div>
   );
