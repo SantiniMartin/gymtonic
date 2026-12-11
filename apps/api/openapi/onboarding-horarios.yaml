@@ -1,0 +1,265 @@
+tags:
+  - name: Onboarding
+    description: Alta inicial del alumno (elegir entrenador y horarios) y cambio posterior de entrenador. Solo alumnos.
+  - name: Horarios
+    description: Horarios de entrenamiento del alumno. Solo alumnos que ya completaron el onboarding.
+paths:
+  /me/onboarding:
+    get:
+      tags: [Onboarding]
+      summary: Ver el estado de mi onboarding
+      description: |
+        Indica si el alumno ya completó el onboarding, con su entrenador y sus horarios. No exige
+        haberlo completado antes: es lo que usa la app para decidir si mostrar el asistente.
+        Solo alumnos.
+      responses:
+        '200':
+          description: Estado del onboarding.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Onboarding]
+      summary: Completar mi onboarding
+      description: |
+        Guarda el entrenador elegido y los horarios del alumno en una sola operación. Solo se
+        puede hacer una vez (después responde 409). Los horarios no pueden superponerse el mismo
+        día; dos horarios pegados, como 08:00-09:00 y 09:00-10:00, sí se aceptan. El entrenador
+        tiene que existir y estar activo. Solo alumnos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trainerId, schedules]
+              properties:
+                trainerId:
+                  type: string
+                  format: uuid
+                  description: Entrenador elegido.
+                schedules:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/ScheduleInput'
+      responses:
+        '200':
+          description: Onboarding completado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingStatus'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: El alumno o el entrenador no existen (o el entrenador no está activo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: El onboarding ya estaba completado, o los horarios se superponen en el mismo día.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/trainer:
+    put:
+      tags: [Onboarding]
+      summary: Cambiar mi entrenador
+      description: |
+        Las rutinas activas del entrenador anterior se desactivan. Si el alumno elige al mismo
+        entrenador que ya tiene, no cambia nada. Solo alumnos que ya completaron el onboarding
+        (si no, responde 403 con el código `ONBOARDING_REQUIRED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trainerId]
+              properties:
+                trainerId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Entrenador asignado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trainer'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: El entrenador no existe o no está activo, o el alumno no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/schedules:
+    get:
+      tags: [Horarios]
+      summary: Ver mis horarios
+      description: Solo alumnos que ya completaron el onboarding.
+      responses:
+        '200':
+          description: Horarios del alumno.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Schedule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Horarios]
+      summary: Agregar un horario
+      description: No puede superponerse con otro horario del mismo día (responde 409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+      responses:
+        '201':
+          description: Horario creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /me/schedules/{id}:
+    put:
+      tags: [Horarios]
+      summary: Editar un horario
+      description: |
+        Reemplaza el día y las horas del horario. Al editar, el horario no cuenta contra sí
+        mismo para detectar superposiciones. Si no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+      responses:
+        '200':
+          description: Horario actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Horarios]
+      summary: Eliminar un horario
+      description: Si no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '204':
+          description: Horario eliminado.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  parameters:
+    ScheduleId:
+      name: id
+      in: path
+      required: true
+      description: Id del horario.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ScheduleInput:
+      type: object
+      required: [dayOfWeek, startTime, endTime]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Día de la semana, de 0 (domingo) a 6 (sábado).
+        startTime:
+          type: string
+          description: Hora de inicio, con formato HH:mm.
+          example: '18:00'
+        endTime:
+          type: string
+          description: Hora de fin, con formato HH:mm. Tiene que ser posterior a la de inicio.
+          example: '19:30'
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          example: '18:00'
+        endTime:
+          type: string
+          example: '19:30'
+    OnboardingStatus:
+      type: object
+      properties:
+        onboardingCompleted:
+          type: boolean
+        trainer:
+          nullable: true
+          description: Entrenador del alumno, si tiene uno activo.
+          allOf:
+            - $ref: '#/components/schemas/Trainer'
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
