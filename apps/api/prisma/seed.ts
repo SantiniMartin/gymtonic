@@ -36,9 +36,17 @@ function period(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * Suma meses recortando al último día del mes destino: 31 de dic. − 1 mes = 30 de nov. (y no el
+ * 1 de dic., que repetiría el período y rompería la restricción única de facturas).
+ */
 function addMonths(date: Date, months: number): Date {
   const d = new Date(date);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay));
   return d;
 }
 
