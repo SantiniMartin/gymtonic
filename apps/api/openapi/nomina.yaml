@@ -1,0 +1,262 @@
+tags:
+  - name: Nómina
+    description: Salario de los entrenadores (horas trabajadas más alumnos activos) y liquidación mensual.
+paths:
+  /trainer/salary:
+    get:
+      tags: [Nómina]
+      summary: Ver mi salario estimado de un período
+      description: |
+        Calcula al momento el salario del entrenador autenticado: horas trabajadas por la tarifa
+        por hora, más alumnos activos por la tarifa por alumno. Es una estimación, no una
+        nómina cerrada. Solo entrenadores.
+      parameters:
+        - name: period
+          in: query
+          description: Mes a calcular (YYYY-MM). Si no se envía, usa el mes en curso. No puede ser futuro.
+          schema:
+            type: string
+            pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+            example: 2026-11
+      responses:
+        '200':
+          description: Salario estimado del período.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salary'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /trainer/payrolls:
+    get:
+      tags: [Nómina]
+      summary: Ver mi historial de nóminas
+      description: Nóminas generadas para el entrenador autenticado. Solo entrenadores.
+      responses:
+        '200':
+          description: Historial de nóminas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payroll'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/payroll:
+    get:
+      tags: [Nómina]
+      summary: Listar las nóminas de todos los entrenadores de un período
+      description: Solo administradores.
+      parameters:
+        - name: period
+          in: query
+          description: Mes a consultar (YYYY-MM). Si no se envía, usa el mes en curso. No puede ser futuro.
+          schema:
+            type: string
+            pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+            example: 2026-11
+      responses:
+        '200':
+          description: Nóminas del período.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminPayrollItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/payroll/generate:
+    post:
+      tags: [Nómina]
+      summary: Generar las nóminas de un período
+      description: |
+        Crea la nómina del período para cada entrenador activo, o la actualiza si sigue
+        pendiente. Las nóminas ya pagadas nunca se recalculan. Queda registrado en la
+        auditoría. Solo administradores.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period:
+                  type: string
+                  pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+                  example: 2026-11
+                  description: Mes a liquidar (YYYY-MM). Si no se envía, usa el mes en curso. No puede ser futuro.
+      responses:
+        '201':
+          description: Nóminas generadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratePayrollResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/payroll/{id}/pay:
+    post:
+      tags: [Nómina]
+      summary: Marcar una nómina como pagada
+      description: |
+        Notifica al entrenador y queda registrado en la auditoría. Pagar una nómina que ya
+        estaba pagada responde 409. Solo administradores.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id de la nómina.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Nómina pagada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPayrollItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La nómina ya fue pagada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    PayrollStatus:
+      type: string
+      enum: [PENDING, PAID]
+      description: Estado de la nómina. PENDING sin pagar y PAID pagada.
+    Salary:
+      type: object
+      description: Salario estimado de un período, calculado al momento.
+      properties:
+        period:
+          type: string
+          example: 2026-11
+        hoursWorked:
+          type: number
+        hourlyRate:
+          type: number
+        hoursAmount:
+          type: number
+          description: Horas trabajadas por la tarifa por hora.
+        studentsCount:
+          type: integer
+          description: Alumnos activos en el período.
+        perStudentRate:
+          type: number
+        studentsAmount:
+          type: number
+          description: Alumnos activos por la tarifa por alumno.
+        total:
+          type: number
+    Payroll:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        period:
+          type: string
+          example: 2026-11
+        hoursWorked:
+          type: number
+        studentsCount:
+          type: integer
+        hoursAmount:
+          type: number
+        studentsAmount:
+          type: number
+        total:
+          type: number
+        status:
+          $ref: '#/components/schemas/PayrollStatus'
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+    AdminPayrollItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        period:
+          type: string
+          example: 2026-11
+        hoursWorked:
+          type: number
+        studentsCount:
+          type: integer
+        hoursAmount:
+          type: number
+        studentsAmount:
+          type: number
+        total:
+          type: number
+        status:
+          $ref: '#/components/schemas/PayrollStatus'
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        trainer:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            firstName:
+              type: string
+            lastName:
+              type: string
+            email:
+              type: string
+              format: email
+    GeneratePayrollResult:
+      type: object
+      properties:
+        period:
+          type: string
+          example: 2026-11
+        generatedCount:
+          type: integer
+          description: Nóminas nuevas.
+        updatedCount:
+          type: integer
+          description: Nóminas pendientes que se recalcularon.
+        skippedPaidCount:
+          type: integer
+          description: Nóminas ya pagadas que no se tocaron.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPayrollItem'
