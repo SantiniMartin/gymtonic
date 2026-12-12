@@ -3,6 +3,7 @@ import {
   ChangeRoleDto,
   ChangeStatusDto,
   CreateUserDto,
+  DeleteUserQueryDto,
   ListUsersQueryDto,
   UpdateUserDto,
   UserIdParamsDto,
@@ -49,7 +50,8 @@ export class UserController {
 
   remove = async (req: Request, res: Response) => {
     const { id } = UserIdParamsDto.fromParams(req.params);
-    await userService.remove(req.user!.id, id);
+    const { reassignStudentsTo } = DeleteUserQueryDto.fromQuery(req.query);
+    await userService.remove(req.user!.id, id, reassignStudentsTo);
     res.status(204).send();
   };
 }

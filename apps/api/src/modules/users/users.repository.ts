@@ -1,7 +1,7 @@
 import { Prisma, Role, type User, type UserStatus } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 import { auditRepository, type AuditEntry } from '../audit/audit.repository.js';
-import type { UserWithProfiles } from './users.dto.js';
+import type { TrainerProfileInput, UserWithProfiles } from './users.dto.js';
 
 /** Datos de auditoría que manda el servicio. `entity` y `entityId` los completa el repository. */
 export type UserAudit = Omit<AuditEntry, 'entity' | 'entityId'>;
@@ -101,9 +101,19 @@ export class UserRepository {
     id: string,
     data: Pick<User, 'email' | 'firstName' | 'lastName' | 'phone'>,
     audit: UserAudit,
+    trainerProfile?: TrainerProfileInput,
   ): Promise<UserWithProfiles> {
     return prisma.$transaction(async (tx) => {
-      const user = await tx.user.update({ where: { id }, data, include: this.include });
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          ...data,
+          trainerProfile: trainerProfile
+            ? { upsert: { create: trainerProfile, update: trainerProfile } }
+            : undefined,
+        },
+        include: this.include,
+      });
       await auditRepository.record({ ...audit, entity: 'User', entityId: id }, tx);
       return user;
     });
@@ -148,8 +158,15 @@ export class UserRepository {
     });
   }
 
-  changeStatus(id: string, status: UserStatus, audit: UserAudit): Promise<UserWithProfiles> {
+  /** Con `release`, además transfiere los alumnos del entrenador que se desactiva. */
+  changeStatus(
+    id: string,
+    status: UserStatus,
+    audit: UserAudit,
+    release?: { user: Pick<User, 'id' | 'role'>; reassignTo: string },
+  ): Promise<UserWithProfiles> {
     return prisma.$transaction(async (tx) => {
+      if (release) await this.releaseRole(tx, release.user, release.reassignTo);
       const user = await tx.user.update({ where: { id }, data: { status }, include: this.include });
       await auditRepository.record({ ...audit, entity: 'User', entityId: id }, tx);
       return user;
@@ -160,9 +177,13 @@ export class UserRepository {
    * Baja lógica: marca `deletedAt` (no borra la fila, así se conserva el historial
    * de pagos, rutinas y accesos) y libera lo que dependía de su rol.
    */
-  async softDelete(user: Pick<User, 'id' | 'role'>, audit: UserAudit): Promise<void> {
+  async softDelete(
+    user: Pick<User, 'id' | 'role'>,
+    audit: UserAudit,
+    reassignStudentsTo: string | null = null,
+  ): Promise<void> {
     await prisma.$transaction(async (tx) => {
-      await this.releaseRole(tx, user, null);
+      await this.releaseRole(tx, user, reassignStudentsTo);
       await tx.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
       await auditRepository.record({ ...audit, entity: 'User', entityId: user.id }, tx);
     });
