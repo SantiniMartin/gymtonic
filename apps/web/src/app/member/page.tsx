@@ -24,6 +24,7 @@ import {
   type Routine,
   type WeeklySlot,
 } from '@/lib/home';
+import { exerciseName } from '@/lib/exercise-i18n';
 import { fetchChecks } from '@/lib/routines';
 import { dayName } from '@/lib/schedule';
 
@@ -335,7 +336,9 @@ function WorkoutCard({
                   className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-text">{ex.exercise.name}</p>
+                    <p className="truncate text-sm font-medium text-text">
+                      {exerciseName(ex.exercise)}
+                    </p>
                     <p
                       className={cn(
                         'font-mono text-[11px] tracking-[0.06em] uppercase',

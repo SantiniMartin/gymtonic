@@ -1,5 +1,6 @@
 import { ImageOff } from 'lucide-react';
-import { cleanStep, label, type RoutineExercise } from '@/lib/routines';
+import { equipmentLabel, exerciseName, exerciseSteps, muscleLabel } from '@/lib/exercise-i18n';
+import type { RoutineExercise } from '@/lib/routines';
 import { cn } from '@/components/ui';
 
 function Chip({ children, strong }: { children: string; strong?: boolean }) {
@@ -24,7 +25,8 @@ function Chip({ children, strong }: { children: string; strong?: boolean }) {
 export function ExerciseDetail({ item }: { item: RoutineExercise }) {
   const { exercise } = item;
   const main = exercise.targetMuscles[0];
-  const secondary = [...exercise.secondaryMuscles];
+  const secondary = exercise.secondaryMuscles;
+  const steps = exerciseSteps(exercise);
   const equipment = exercise.equipments[0];
 
   return (
@@ -34,7 +36,7 @@ export function ExerciseDetail({ item }: { item: RoutineExercise }) {
           // El GIF viene de ExerciseDB (URL externa): no pasa por el optimizador de Next.
           <img
             src={exercise.gifUrl}
-            alt={`Demostración animada: ${exercise.name}`}
+            alt={`Demostración animada: ${exerciseName(exercise)}`}
             className="size-full object-contain"
             loading="lazy"
           />
@@ -47,14 +49,16 @@ export function ExerciseDetail({ item }: { item: RoutineExercise }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {main && <Chip strong>{`Músculo principal: ${label(main)}`}</Chip>}
-        {secondary.length > 0 && <Chip>{`Secundarios: ${secondary.map(label).join(' · ')}`}</Chip>}
-        {equipment && <Chip>{`Equipo: ${label(equipment)}`}</Chip>}
+        {main && <Chip strong>{`Músculo principal: ${muscleLabel(main)}`}</Chip>}
+        {secondary.length > 0 && (
+          <Chip>{`Secundarios: ${secondary.map(muscleLabel).join(' · ')}`}</Chip>
+        )}
+        {equipment && <Chip>{`Equipo: ${equipmentLabel(equipment)}`}</Chip>}
       </div>
 
-      {exercise.instructions.length > 0 && (
+      {steps.length > 0 && (
         <ol className="flex flex-col gap-2">
-          {exercise.instructions.map((step, i) => (
+          {steps.map((step, i) => (
             <li
               key={i}
               className="flex gap-3 rounded-[10px] border border-border bg-surface-inset p-3 text-sm text-text-secondary"
@@ -65,7 +69,7 @@ export function ExerciseDetail({ item }: { item: RoutineExercise }) {
               >
                 {i + 1}
               </span>
-              <span>{cleanStep(step)}</span>
+              <span>{step}</span>
             </li>
           ))}
         </ol>

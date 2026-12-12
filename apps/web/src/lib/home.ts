@@ -38,7 +38,7 @@ export interface RoutineExercise {
   reps: string;
   restSec: number | null;
   weightKg: number | null;
-  exercise: { name: string };
+  exercise: { name: string; externalId?: string };
 }
 
 export interface RoutineDay {

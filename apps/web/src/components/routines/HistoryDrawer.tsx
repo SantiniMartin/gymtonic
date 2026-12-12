@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { describeApiError } from '@/lib/api';
+import { exerciseName } from '@/lib/exercise-i18n';
 import {
   adherence,
   buildSessions,
@@ -275,7 +276,7 @@ function SessionCard({
                       {isDone && <Check className="size-3" strokeWidth={3} />}
                     </span>
                     <span className="truncate text-text">
-                      {String(i + 1).padStart(2, '0')} {e.exercise.name}
+                      {String(i + 1).padStart(2, '0')} {exerciseName(e.exercise)}
                     </span>
                   </span>
                   <span className="hidden shrink-0 font-mono text-xs text-text-muted sm:inline">

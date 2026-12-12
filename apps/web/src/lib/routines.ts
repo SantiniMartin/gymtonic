@@ -3,7 +3,11 @@
  * `fetchChecks`, que arma la consulta.
  */
 import { api } from './api';
+import { stripStepPrefix } from './exercise-i18n';
 import { localDateKey, parseDateKey } from './home';
+
+/** Quita el prefijo "Step:N" de ExerciseDB (ver `exercise-i18n`). */
+export const cleanStep = stripStepPrefix;
 
 export interface ExerciseInfo {
   externalId: string;
@@ -251,13 +255,6 @@ export function adherence(sessions: Session[]): Adherence {
 /** Días entre dos fechas locales (inclusive). */
 export const daysBetween = (fromKey: string, toKey: string): number =>
   Math.round((parseDateKey(toKey).getTime() - parseDateKey(fromKey).getTime()) / DAY_MS) + 1;
-
-/**
- * ExerciseDB devuelve los pasos como "Step:1 Apoyá…". La pantalla ya numera cada paso, así que se
- * quita ese prefijo para no mostrar "1 Step:1 …".
- */
-export const cleanStep = (step: string): string =>
-  step.replace(/^\s*step\s*:?\s*\d+\s*[:.)-]?\s*/i, '').trim();
 
 /** Cliente para un check nuevo: el `clientId` hace idempotente el reintento. */
 export function newClientId(): string {
