@@ -4,6 +4,7 @@ import { prisma } from './db/prisma.js';
 import { startBillingJobScheduler } from './jobs/billing.job.js';
 import { startNoticesJobScheduler } from './jobs/notices.job.js';
 import { logger } from './lib/logger.js';
+import { importExercisesIfMissing } from './modules/exercises/exercises.sync.js';
 import { closeEmailQueue } from './modules/notifications/email.queue.js';
 import { startEmailWorker } from './modules/notifications/email.worker.js';
 
@@ -21,6 +22,11 @@ const noticesJob =
   env.NODE_ENV !== 'test' && env.NOTICES_JOB_ENABLED
     ? startNoticesJobScheduler(env.NOTICES_JOB_HOUR, env.GYM_TIMEZONE)
     : null;
+
+// En segundo plano: la API atiende mientras se importa y un fallo no la tira abajo.
+if (env.NODE_ENV !== 'test' && env.EXERCISES_SYNC_ON_START) {
+  void importExercisesIfMissing();
+}
 
 const emailWorker = env.NODE_ENV !== 'test' ? startEmailWorker() : null;
 

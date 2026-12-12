@@ -46,7 +46,10 @@ export const env = {
   SMTP_PORT: Number(optional('SMTP_PORT', '1025')),
   SMTP_FROM: optional('SMTP_FROM', 'Gym Tonic <no-reply@gymtonic.local>'),
   WEB_BASE_URL: optional('WEB_BASE_URL', 'http://localhost:5173'),
-  EXERCISEDB_BASE_URL: optional('EXERCISEDB_BASE_URL', 'https://www.exercisedb.dev/api/v1'),
+  EXERCISEDB_BASE_URL: optional('EXERCISEDB_BASE_URL', 'https://oss.exercisedb.dev/api/v1'),
+  /** Importar el catálogo al arrancar si falta. Activo por defecto solo en producción. */
+  EXERCISES_SYNC_ON_START:
+    optional('EXERCISES_SYNC_ON_START', String(process.env.NODE_ENV === 'production')) === 'true',
 
   BILLING_JOB_ENABLED: optional('BILLING_JOB_ENABLED', 'true') !== 'false',
   BILLING_JOB_HOUR_UTC: Number(optional('BILLING_JOB_HOUR_UTC', '3')),

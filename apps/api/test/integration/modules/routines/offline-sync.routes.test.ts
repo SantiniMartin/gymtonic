@@ -5,8 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../../src/app.js';
 import { CACHE_CONTROL } from '../../../../src/lib/http-cache.js';
 import { signAccessToken } from '../../../../src/lib/jwt.js';
-import { exerciseDbClient } from '../../../../src/modules/exercises/exercisedb.client.js';
-import { exerciseService } from '../../../../src/modules/exercises/exercises.service.js';
 import { memberRepository } from '../../../../src/modules/members/members.repository.js';
 import {
   routineRepository,
@@ -47,9 +45,7 @@ vi.mock('../../../../src/modules/exercises/exercisedb.client.js', async (importO
   return {
     ...actual,
     exerciseDbClient: {
-      searchExercises: vi.fn(),
       getExerciseById: vi.fn(),
-      getFilters: vi.fn(),
     },
   };
 });
@@ -182,7 +178,6 @@ beforeEach(() => {
   checksStore.clear();
   exerciseCacheStore.clear();
   exerciseCacheStore.set(cachedSquat.externalId, cachedSquat);
-  exerciseService.clearFiltersCache();
   vi.mocked(memberRepository.findOnboardingStatus).mockResolvedValue({
     onboardingCompleted: true,
   });
@@ -313,12 +308,6 @@ describe('Headers ETag y Cache-Control en rutinas y ejercicios', () => {
   });
 
   it('GET /api/exercises/:externalId y /filters devuelven ETag + Cache-Control y soportan 304', async () => {
-    vi.mocked(exerciseDbClient.getFilters).mockResolvedValue({
-      bodyParts: ['upper legs'],
-      equipments: ['barbell'],
-      targetMuscles: ['quads'],
-    });
-
     const exRes = await request(app).get('/api/exercises/1gF7hJk').set('Authorization', bearer());
 
     expect(exRes.status).toBe(200);

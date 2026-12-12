@@ -45,9 +45,7 @@ describe('ExerciseService', () => {
     getDistinctFiltersFromCache: ReturnType<typeof vi.fn>;
   };
   let client: {
-    searchExercises: ReturnType<typeof vi.fn>;
     getExerciseById: ReturnType<typeof vi.fn>;
-    getFilters: ReturnType<typeof vi.fn>;
   };
   let service: ExerciseService;
 
@@ -60,9 +58,7 @@ describe('ExerciseService', () => {
       getDistinctFiltersFromCache: vi.fn(),
     };
     client = {
-      searchExercises: vi.fn(),
       getExerciseById: vi.fn(),
-      getFilters: vi.fn(),
     };
     service = new ExerciseService(
       repo as unknown as ExerciseRepository,
@@ -71,44 +67,27 @@ describe('ExerciseService', () => {
   });
 
   describe('list', () => {
-    it('consulta ExerciseDB y hace upsert en ExerciseCache', async () => {
-      client.searchExercises.mockResolvedValue({ items: [remoteBench], total: 1 });
-      repo.upsertMany.mockResolvedValue([makeCached(new Date())]);
+    it('busca en la base con filtros y paginación, sin llamar a ExerciseDB', async () => {
+      repo.searchCached.mockResolvedValue({ items: [makeCached(new Date())], total: 21 });
 
-      const query = ListExercisesQueryDto.fromQuery({ search: 'bench', page: '1', pageSize: '10' });
-      const result = await service.list(query);
-
-      expect(client.searchExercises).toHaveBeenCalledWith({
+      const query = ListExercisesQueryDto.fromQuery({
         search: 'bench',
-        bodyPart: undefined,
-        equipment: undefined,
-        target: undefined,
-        offset: 0,
-        limit: 10,
+        bodyPart: 'Chest',
+        page: '3',
+        pageSize: '10',
       });
-      expect(repo.upsertMany).toHaveBeenCalledWith([remoteBench]);
-      expect(repo.searchCached).not.toHaveBeenCalled();
-      expect(result.total).toBe(1);
-      expect(result.items[0]?.externalId).toBe('EIeI8Vf');
-    });
-
-    it('si ExerciseDB cae responde desde ExerciseCache', async () => {
-      client.searchExercises.mockRejectedValue(new ExerciseDbError('Service down', 503));
-      repo.searchCached.mockResolvedValue({ items: [makeCached(new Date())], total: 1 });
-
-      const query = ListExercisesQueryDto.fromQuery({ bodyPart: 'chest' });
       const result = await service.list(query);
 
-      expect(repo.upsertMany).not.toHaveBeenCalled();
       expect(repo.searchCached).toHaveBeenCalledWith({
-        search: undefined,
+        search: 'bench',
         bodyPart: 'chest',
         equipment: undefined,
         target: undefined,
-        skip: 0,
-        take: 20,
+        skip: 20,
+        take: 10,
       });
-      expect(result.items).toHaveLength(1);
+      expect(client.getExerciseById).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ total: 21, page: 3, pageSize: 10 });
       expect(result.items[0]?.externalId).toBe('EIeI8Vf');
     });
   });
@@ -170,36 +149,15 @@ describe('ExerciseService', () => {
   });
 
   describe('getFilters', () => {
-    it('cachea las listas en memoria durante el TTL y evita llamadas repetidas', async () => {
-      client.getFilters.mockResolvedValue({
-        bodyParts: ['chest'],
-        equipments: ['barbell'],
-        targetMuscles: ['pectorals'],
-      });
-
-      const first = await service.getFilters();
-      const second = await service.getFilters();
-
-      expect(client.getFilters).toHaveBeenCalledOnce();
-      expect(first).toEqual(second);
-    });
-
-    it('si ExerciseDB cae sin caché en memoria, construye los filtros desde ExerciseCache', async () => {
-      client.getFilters.mockRejectedValue(new ExerciseDbError('Down', 503));
-      repo.getDistinctFiltersFromCache.mockResolvedValue({
+    it('arma las listas con lo que hay en el catálogo', async () => {
+      const filters = {
         bodyParts: ['back', 'chest'],
         equipments: ['barbell', 'cable'],
         targetMuscles: ['lats', 'pectorals'],
-      });
+      };
+      repo.getDistinctFiltersFromCache.mockResolvedValue(filters);
 
-      const filters = await service.getFilters();
-
-      expect(repo.getDistinctFiltersFromCache).toHaveBeenCalledOnce();
-      expect(filters).toEqual({
-        bodyParts: ['back', 'chest'],
-        equipments: ['barbell', 'cable'],
-        targetMuscles: ['lats', 'pectorals'],
-      });
+      await expect(service.getFilters()).resolves.toEqual(filters);
     });
   });
 });

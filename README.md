@@ -111,7 +111,8 @@ Contraseña de todos: `Gymtonic123`
 - **Entrenador (`/api/trainer/...`):**
   - Alumnos y rutinas: `GET /api/trainer/students`, `GET /api/trainer/students/:id`, `CRUD /api/trainer/routines`, `GET /api/trainer/routines/:id/pdf`
   - Fichaje y salario: `POST /api/trainer/shifts/check-in|check-out`, `GET /api/trainer/shifts`, `GET /api/trainer/salary`, `GET /api/trainer/payrolls`
-- **Ejercicios (ExerciseDB proxy + caché):** `GET /api/exercises`, `GET /api/exercises/filters`, `GET /api/exercises/:id`
+- **Ejercicios (catálogo importado de ExerciseDB):** `GET /api/exercises`, `GET /api/exercises/filters`, `GET /api/exercises/:id`
+  - La búsqueda y los filtros salen de la base. En producción la API importa el catálogo al arrancar si le faltan ejercicios (`EXERCISES_SYNC_ON_START`); a mano: `pnpm --filter @gymtonic/api exercises:sync`.
 - **Recepción y webhook:** `POST /api/access/scan`, `POST /api/billing/webhooks/mercadopago` (firma HMAC)
 - **Administrador (`/api/admin/...`):**
   - Usuarios, auditoría y QR: `CRUD /api/admin/users`, `PATCH /api/admin/users/:id/role|status`, `GET /api/admin/audit-logs`, `POST /api/admin/members/:id/qr/rotate`
