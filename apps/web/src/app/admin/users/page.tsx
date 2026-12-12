@@ -1,15 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ConfirmUserAction, type UserAction } from '@/components/admin/ConfirmUserAction';
 import { UserForm } from '@/components/admin/UserForm';
 import { Alert, Button, Card, cn, Drawer, Input, Pagination, Tabs } from '@/components/ui';
 import { api, describeApiError, type Role } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useIsWide } from '@/lib/use-wide';
 import { PAGE_SIZE, usersPath, type AdminUser, type UserPage } from '@/lib/users';
 
-const WIDE = '(min-width: 1280px)';
 const SEARCH_DEBOUNCE_MS = 350;
 
 type Tab = 'ALL' | Role;
@@ -26,20 +26,6 @@ const ARS = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
   minimumFractionDigits: 0,
 });
-
-function subscribeWide(onChange: () => void) {
-  const media = window.matchMedia(WIDE);
-  media.addEventListener?.('change', onChange);
-  return () => media.removeEventListener?.('change', onChange);
-}
-
-/** `true` cuando hay lugar para el panel lateral; si no, se usa un drawer. */
-const useIsWide = () =>
-  useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
 
 type ListResult = { key: string } & ({ data: UserPage } | { error: string });
 
