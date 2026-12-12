@@ -117,8 +117,53 @@ describe('UserService', () => {
     it('si no cambió nada, no escribe', async () => {
       const user = buildUser();
       vi.mocked(userRepository.findById).mockResolvedValue(user);
-      await userService.update(ADMIN_ID, USER_ID, UpdateUserDto.fromBody(user));
+      const { email, firstName, lastName, phone } = user;
+      await userService.update(
+        ADMIN_ID,
+        USER_ID,
+        // Tarifas iguales a las guardadas (Decimal en la base): tampoco son un cambio.
+        UpdateUserDto.fromBody({
+          email,
+          firstName,
+          lastName,
+          phone,
+          trainerProfile: { hourlyRate: 1000, perStudentRate: 500, specialty: 'Fuerza' },
+        }),
+      );
       expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    const body = {
+      email: 'laura@gym.com',
+      firstName: 'Laura',
+      lastName: 'Gómez',
+      trainerProfile: { hourlyRate: 5500, bio: '  Profe  ', specialty: '' },
+    };
+
+    it('guarda el perfil del entrenador y audita solo lo que cambió', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(buildUser());
+      vi.mocked(userRepository.update).mockResolvedValue(buildUser());
+
+      await userService.update(ADMIN_ID, USER_ID, UpdateUserDto.fromBody(body));
+
+      const [, , audit, profile] = vi.mocked(userRepository.update).mock.calls[0]!;
+      expect(profile).toEqual({ hourlyRate: 5500, bio: 'Profe', specialty: null });
+      expect(audit.diff).toEqual({
+        before: { hourlyRate: 1000, bio: null, specialty: 'Fuerza' },
+        after: { hourlyRate: 5500, bio: 'Profe', specialty: null },
+      });
+    });
+
+    it('rechaza el perfil de entrenador en otro rol y tarifas negativas', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(buildUser({ role: 'MEMBER' }));
+      await expect(
+        userService.update(ADMIN_ID, USER_ID, UpdateUserDto.fromBody(body)),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(userRepository.update).not.toHaveBeenCalled();
+
+      expect(() =>
+        UpdateUserDto.fromBody({ ...body, trainerProfile: { hourlyRate: -1 } }),
+      ).toThrow();
     });
   });
 
@@ -197,7 +242,36 @@ describe('UserService', () => {
       expect(userRepository.softDelete).toHaveBeenCalledWith(
         user,
         expect.objectContaining({ actorId: ADMIN_ID, action: 'USER_DELETED' }),
+        null,
       );
+    });
+
+    const target = () => buildUser({ id: OTHER_TRAINER_ID });
+    const findEither = async (id: string) => (id === OTHER_TRAINER_ID ? target() : buildUser());
+
+    it('al desactivar un entrenador puede transferir sus alumnos', async () => {
+      vi.mocked(userRepository.findById).mockImplementation(findEither);
+      vi.mocked(userRepository.changeStatus).mockResolvedValue(buildUser({ status: 'INACTIVE' }));
+
+      await userService.changeStatus(
+        ADMIN_ID,
+        USER_ID,
+        ChangeStatusDto.fromBody({ status: 'INACTIVE', reassignStudentsTo: OTHER_TRAINER_ID }),
+      );
+
+      const [, , audit, release] = vi.mocked(userRepository.changeStatus).mock.calls[0]!;
+      expect(release?.reassignTo).toBe(OTHER_TRAINER_ID);
+      expect(audit.diff).toMatchObject({
+        releasedStudents: { studentsCount: 3, reassignedTo: OTHER_TRAINER_ID },
+      });
+    });
+
+    it('al dar de baja un entrenador puede transferir sus alumnos', async () => {
+      vi.mocked(userRepository.findById).mockImplementation(findEither);
+
+      await userService.remove(ADMIN_ID, USER_ID, OTHER_TRAINER_ID);
+
+      expect(vi.mocked(userRepository.softDelete).mock.calls[0]![2]).toBe(OTHER_TRAINER_ID);
     });
   });
 });

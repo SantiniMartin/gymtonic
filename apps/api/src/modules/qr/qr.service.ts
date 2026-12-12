@@ -20,11 +20,11 @@ export class QrService {
   }
 
   /** Rota el secreto del alumno: los QR emitidos antes dejan de ser válidos. */
-  async rotate(memberId: string): Promise<void> {
+  async rotate(memberId: string, actorId: string): Promise<void> {
     const profile = await qrRepository.findSecret(memberId);
     if (!profile) throw HttpError.notFound('Alumno no encontrado');
 
-    await qrRepository.rotateSecret(memberId, crypto.randomBytes(32).toString('hex'));
+    await qrRepository.rotateSecret(memberId, crypto.randomBytes(32).toString('hex'), actorId);
   }
 
   /**
