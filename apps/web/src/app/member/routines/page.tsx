@@ -5,6 +5,7 @@ import { Check, Download, History } from 'lucide-react';
 import { ExerciseDetail } from '@/components/routines/ExerciseDetail';
 import { HistoryDrawer } from '@/components/routines/HistoryDrawer';
 import { Alert, Button, Card, cn, Drawer } from '@/components/ui';
+import { bodyPartLabel, equipmentLabel, exerciseName, muscleLabel } from '@/lib/exercise-i18n';
 import { api, apiBlob, describeApiError } from '@/lib/api';
 import { localDateKey, formatShortDate } from '@/lib/home';
 import {
@@ -411,7 +412,7 @@ export default function MemberRoutinesPage() {
                       type="button"
                       role="checkbox"
                       aria-checked={done}
-                      aria-label={`${done ? 'Desmarcar' : 'Marcar'} ${e.exercise.name}`}
+                      aria-label={`${done ? 'Desmarcar' : 'Marcar'} ${exerciseName(e.exercise)}`}
                       onClick={() => void toggleExercise(day, e)}
                       disabled={saving}
                       className={cn(
@@ -430,7 +431,7 @@ export default function MemberRoutinesPage() {
                         <span className="hidden font-mono text-text-muted lg:inline">
                           {String(i + 1).padStart(2, '0')}{' '}
                         </span>
-                        {e.exercise.name}
+                        {exerciseName(e.exercise)}
                       </p>
                       <p className="mt-0.5 text-xs leading-snug text-text-muted lg:hidden">
                         {e.sets} series · {e.reps} reps
@@ -438,8 +439,12 @@ export default function MemberRoutinesPage() {
                         {e.restSec !== null ? ` · ${e.restSec}s pausa` : ''}
                       </p>
                       <p className="mt-0.5 hidden font-mono text-[11px] tracking-[0.04em] text-text-muted uppercase lg:block">
-                        {e.exercise.targetMuscles[0] ?? e.exercise.bodyParts[0] ?? ''} ·{' '}
-                        {done ? 'Completado' : 'Pendiente'}
+                        {e.exercise.targetMuscles[0]
+                          ? muscleLabel(e.exercise.targetMuscles[0])
+                          : e.exercise.bodyParts[0]
+                            ? bodyPartLabel(e.exercise.bodyParts[0])
+                            : ''}{' '}
+                        · {done ? 'Completado' : 'Pendiente'}
                       </p>
                     </div>
                   </div>
@@ -458,7 +463,7 @@ export default function MemberRoutinesPage() {
                   <button
                     type="button"
                     onClick={() => showDetail(e)}
-                    aria-label={`Ver GIF de ${e.exercise.name}`}
+                    aria-label={`Ver GIF de ${exerciseName(e.exercise)}`}
                     className={cn(
                       'shrink-0 cursor-pointer rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent lg:border-0 lg:px-0 lg:py-0 lg:text-left lg:font-normal lg:text-text-secondary lg:hover:text-accent-text',
                       selected
@@ -482,10 +487,12 @@ export default function MemberRoutinesPage() {
               <div>
                 <p className="font-mono text-[11px] tracking-[0.08em] text-text-muted uppercase">
                   ExerciseDB #{detail.exercise.externalId}
-                  {detail.exercise.equipments[0] ? ` · ${detail.exercise.equipments[0]}` : ''}
+                  {detail.exercise.equipments[0]
+                    ? ` · ${equipmentLabel(detail.exercise.equipments[0])}`
+                    : ''}
                 </p>
                 <h2 className="mt-1 font-display text-xl font-medium text-text">
-                  {detail.exercise.name}
+                  {exerciseName(detail.exercise)}
                 </h2>
               </div>
               <ExerciseDetail item={detail} />
@@ -512,7 +519,7 @@ export default function MemberRoutinesPage() {
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         placement="bottom"
-        title={detail?.exercise.name ?? 'Ejercicio'}
+        title={detail ? exerciseName(detail.exercise) : 'Ejercicio'}
         subtitle={detail ? `ExerciseDB #${detail.exercise.externalId}` : undefined}
         footer={
           detail && (
