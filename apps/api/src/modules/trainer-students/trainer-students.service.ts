@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http-error.js';
 import type { PaginatedResponseDto } from '../../lib/pagination.js';
 import {
@@ -34,7 +35,7 @@ export class TrainerStudentService {
     const student = await trainerStudentRepository.findStudentDetail(trainerId, studentId);
     if (!student) throw HttpError.notFound('Alumno no encontrado');
 
-    return StudentDetailDto.fromEntity(student);
+    return StudentDetailDto.fromEntity(student, env.GYM_TIMEZONE);
   }
 }
 
