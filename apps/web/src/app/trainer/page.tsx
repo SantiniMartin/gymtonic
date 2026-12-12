@@ -4,28 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StudentPanel } from '@/components/trainer/StudentPanel';
 import { Alert, Card, cn, Drawer, Input } from '@/components/ui';
-import { api, describeApiError } from '@/lib/api';
+import { describeApiError } from '@/lib/api';
 import {
+  fetchStudents,
   filterStudents,
   scheduleSummary,
   type StudentFilter,
   type StudentListItem,
 } from '@/lib/trainer';
 import { useIsWide } from '@/lib/use-wide';
-
-const PAGE_SIZE = 100;
-
-/** Trae todos los alumnos del entrenador: los filtros y la búsqueda se resuelven en el momento. */
-async function fetchStudents(): Promise<StudentListItem[]> {
-  const students: StudentListItem[] = [];
-  for (let page = 1; ; page++) {
-    const res = await api<{ items: StudentListItem[]; total: number }>(
-      `/trainer/students?page=${page}&pageSize=${PAGE_SIZE}`,
-    );
-    students.push(...res.items);
-    if (students.length >= res.total || res.items.length === 0) return students;
-  }
-}
 
 /** Mis alumnos (Figma 10). */
 export default function TrainerStudentsPage() {
@@ -82,7 +69,7 @@ export default function TrainerStudentsPage() {
           )}
         </div>
         <Link
-          href={openId ? `/trainer/routines?member=${openId}` : '/trainer/routines'}
+          href={openId ? `/trainer/routines/new?member=${openId}` : '/trainer/routines/new'}
           className="inline-flex h-12 items-center rounded-[8px] bg-accent px-5 text-sm font-medium text-accent-fg hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           + Crear nueva rutina
