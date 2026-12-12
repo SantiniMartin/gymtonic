@@ -7,6 +7,7 @@ import { HistoryDrawer } from '@/components/routines/HistoryDrawer';
 import { Alert, Button, Card, cn, Drawer } from '@/components/ui';
 import { bodyPartLabel, equipmentLabel, exerciseName, muscleLabel } from '@/lib/exercise-i18n';
 import { api, apiBlob, describeApiError } from '@/lib/api';
+import { saveBlob } from '@/lib/download';
 import { localDateKey, formatShortDate } from '@/lib/home';
 import {
   addDays,
@@ -196,14 +197,7 @@ export default function MemberRoutinesPage() {
     setActionError(null);
     try {
       const { blob, filename } = await apiBlob(`/me/routines/${routine.id}/pdf`);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename ?? `rutina-${routine.name}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      saveBlob(blob, filename ?? `rutina-${routine.name}.pdf`);
     } catch (err) {
       setActionError(describeApiError(err, 'No se pudo descargar el PDF.'));
     } finally {

@@ -51,7 +51,7 @@ export function Tabs<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        'flex items-center overflow-x-auto',
+        'flex items-center overflow-x-auto overflow-y-hidden',
         variant === 'pills' ? 'gap-2' : 'gap-6 border-b border-border',
         className,
       )}
