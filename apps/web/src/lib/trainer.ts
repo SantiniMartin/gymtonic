@@ -1,4 +1,5 @@
 /** Panel del entrenador: tipos de sus alumnos y reglas de presentación. */
+import { api } from './api';
 import { formatDecimal, localDateKey, parseDateKey } from './home';
 import { dayShort } from './schedule';
 
@@ -48,6 +49,20 @@ export interface StudentDetail {
   schedules: Slot[];
   progress: ProgressControl[];
   adherence: { sessions30d: number; lastCheckAt: string | null; days: DayCompliance[] };
+}
+
+const STUDENTS_PAGE_SIZE = 100;
+
+/** Todos los alumnos del entrenador: los filtros y la búsqueda se resuelven en pantalla. */
+export async function fetchStudents(): Promise<StudentListItem[]> {
+  const students: StudentListItem[] = [];
+  for (let page = 1; ; page++) {
+    const res = await api<{ items: StudentListItem[]; total: number }>(
+      `/trainer/students?page=${page}&pageSize=${STUDENTS_PAGE_SIZE}`,
+    );
+    students.push(...res.items);
+    if (students.length >= res.total || res.items.length === 0) return students;
+  }
 }
 
 export type StudentFilter = 'ALL' | 'TODAY' | 'NO_ROUTINE';

@@ -106,7 +106,7 @@ describe('TrainerStudentsPage', () => {
     expect(panel().getByRole('heading', { name: 'Juan Test' })).toBeTruthy();
     expect(panel().getByText('14 sesiones')).toBeTruthy();
     expect(panel().getByRole('link', { name: 'Editar rutina' }).getAttribute('href')).toBe(
-      '/trainer/routines?member=juan&routine=r1',
+      '/trainer/routines/r1',
     );
   });
 
@@ -130,7 +130,7 @@ describe('TrainerStudentsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Carla Test/ }));
 
     const link = await panel().findByRole('link', { name: '+ Crear rutina para Carla' });
-    expect(link.getAttribute('href')).toBe('/trainer/routines?member=carla');
+    expect(link.getAttribute('href')).toBe('/trainer/routines/new?member=carla');
   });
 
   it('muestra la evolución del alumno', async () => {

@@ -82,7 +82,7 @@ export function StudentPanel({ studentId }: { studentId: string }) {
   const { student, routine, routineError } = loaded;
   const today = localDateKey(now);
   const body = bodySummary(student.progress);
-  const builder = `/trainer/routines?member=${student.id}`;
+  const builder = `/trainer/routines/new?member=${student.id}`;
 
   async function downloadPdf() {
     if (!student.activeRoutine) return;
@@ -122,7 +122,7 @@ export function StudentPanel({ studentId }: { studentId: string }) {
           {student.activeRoutine ? (
             <>
               <Link
-                href={`${builder}&routine=${student.activeRoutine.id}`}
+                href={`/trainer/routines/${student.activeRoutine.id}`}
                 className={LINK_SECONDARY}
               >
                 Editar rutina
