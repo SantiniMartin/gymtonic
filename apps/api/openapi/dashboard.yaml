@@ -1,0 +1,129 @@
+tags:
+  - name: Dashboard
+    description: Resumen del gimnasio para el administrador (alumnos, morosidad, ingresos y ocupación). Solo administradores.
+paths:
+  /admin/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Ver el resumen del gimnasio
+      description: |
+        Reúne en una sola respuesta los números principales de un rango de fechas: alumnos,
+        morosidad, ingresos contra nómina por mes y accesos al gimnasio. Las fechas se
+        interpretan en hora de Argentina (UTC-3). `from` y `to` tienen que enviarse juntos; si no
+        se envía ninguno, usa el mes en curso. El rango no puede superar los 366 días. Solo
+        administradores.
+      parameters:
+        - name: from
+          in: query
+          description: Primer día del rango (YYYY-MM-DD). Se envía junto con `to`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Último día del rango, inclusive (YYYY-MM-DD). No puede ser anterior a `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Resumen del rango pedido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  schemas:
+    DashboardMonth:
+      type: object
+      properties:
+        period:
+          type: string
+          example: 2026-12
+          description: Mes (YYYY-MM).
+        income:
+          type: number
+          description: Total de los pagos aprobados del mes.
+        payments:
+          type: integer
+          description: Cantidad de pagos aprobados del mes.
+        payroll:
+          type: number
+          description: Total de la nómina pagada del período.
+        balance:
+          type: number
+          description: Ingresos menos nómina.
+    Dashboard:
+      type: object
+      properties:
+        range:
+          type: object
+          description: Rango que se usó para calcular el resumen.
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+        members:
+          type: object
+          properties:
+            active:
+              type: integer
+              description: Alumnos activos (no depende del rango de fechas).
+            new:
+              type: integer
+              description: Alumnos que se dieron de alta dentro del rango.
+            left:
+              type: integer
+              description: Alumnos que se dieron de baja dentro del rango.
+        delinquency:
+          type: object
+          description: Morosidad calculada con la fecha de hoy (hora de Argentina).
+          properties:
+            members:
+              type: integer
+              description: Alumnos con cuotas vencidas.
+            amountOwed:
+              type: number
+              description: Monto total adeudado.
+        monthly:
+          type: array
+          description: Un renglón por cada mes del rango, aunque no haya movimientos.
+          items:
+            $ref: '#/components/schemas/DashboardMonth'
+        access:
+          type: object
+          properties:
+            total:
+              type: integer
+              description: Ingresos al gimnasio dentro del rango.
+            byDay:
+              type: array
+              items:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    description: Día.
+                  count:
+                    type: integer
+            byHour:
+              type: array
+              description: Siempre trae las 24 horas del día (de 0 a 23), con 0 en las que no tuvieron ingresos.
+              items:
+                type: object
+                properties:
+                  hour:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                  count:
+                    type: integer
