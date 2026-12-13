@@ -119,7 +119,7 @@ Swagger, tests, CI y despliegue.
 
 | Issue                                                      | Tarea                                  | Labels              | Estado       |
 | ---------------------------------------------------------- | -------------------------------------- | ------------------- | ------------ |
-| [#33](https://github.com/SantiniMartin/gymtonic/issues/33) | Documentación OpenAPI / Swagger        | `backend` `infra`   | ⬜ Pendiente |
+| [#33](https://github.com/SantiniMartin/gymtonic/issues/33) | Documentación OpenAPI / Swagger        | `backend` `infra`   | ✅ Hecho     |
 | [#34](https://github.com/SantiniMartin/gymtonic/issues/34) | Tests de integración con base de datos | `backend` `testing` | ⬜ Pendiente |
 | [#35](https://github.com/SantiniMartin/gymtonic/issues/35) | CI con GitHub Actions                  | `backend` `infra`   | ✅ Hecho     |
 | [#36](https://github.com/SantiniMartin/gymtonic/issues/36) | Deploy de la API y la base de datos    | `backend` `infra`   | ✅ Hecho     |

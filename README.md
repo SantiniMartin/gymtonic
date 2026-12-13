@@ -67,6 +67,7 @@ pnpm dev
 
 - **Web:** http://localhost:5173
 - **API:** http://localhost:4000/api (salud: `/api/health` y `/api/health/ready`)
+- **Documentación de la API (Swagger):** http://localhost:4000/api/docs
 - **Mailhog (emails de desarrollo):** http://localhost:8025
 
 > Si ya tenés un PostgreSQL local ocupando el puerto `5432`, podés mapear el de Docker a `5433` en un archivo local `docker-compose.override.yml` (ignorado por git) y actualizar el puerto en `apps/api/.env`.
