@@ -90,6 +90,8 @@ describe('Onboarding del socio', () => {
     await addSlot('Lun', '18:00', '19:30');
     fireEvent.click(screen.getByRole('button', { name: /Agregar otra franja/ }));
     const dialog = await screen.findByRole('dialog');
+    // El diálogo propone el primer día libre: se vuelve al lunes, que ya tiene una franja.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lun' }));
     fireEvent.change(within(dialog).getByLabelText('Hora de inicio'), {
       target: { value: '19:00' },
     });
