@@ -1,0 +1,110 @@
+tags:
+  - name: Notificaciones push
+    description: Suscripción de los dispositivos a las notificaciones push (Web Push) de la app.
+paths:
+  /push/vapid-public-key:
+    get:
+      tags: [Notificaciones push]
+      summary: Obtener la clave pública para suscribirse
+      description: |
+        La app la necesita para registrar el dispositivo en las notificaciones push. Endpoint
+        público: no requiere token. Si las notificaciones push no están configuradas en el
+        servidor, responde 503.
+      security: []
+      responses:
+        '200':
+          description: Clave pública del servidor.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publicKey:
+                    type: string
+        '503':
+          description: Las notificaciones Web Push no están configuradas en el servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /push/subscribe:
+    post:
+      tags: [Notificaciones push]
+      summary: Suscribir este dispositivo
+      description: |
+        Guarda la suscripción del dispositivo para el usuario autenticado. Si el mismo
+        `endpoint` ya estaba registrado, se actualiza en lugar de duplicarse. Disponible para
+        cualquier usuario logueado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint:
+                  type: string
+                  maxLength: 2048
+                  description: |
+                    URL de la suscripción que entrega el navegador. Tiene que ser HTTPS (se acepta
+                    HTTP solo para localhost o 127.0.0.1).
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh:
+                      type: string
+                      maxLength: 512
+                    auth:
+                      type: string
+                      maxLength: 512
+      responses:
+        '201':
+          description: Suscripción guardada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushSubscriptionRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Notificaciones push]
+      summary: Dar de baja este dispositivo
+      description: |
+        Elimina la suscripción del dispositivo para el usuario autenticado. Si no existía,
+        también responde 204.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint:
+                  type: string
+                  maxLength: 2048
+                  description: URL de la suscripción que se quiere dar de baja.
+      responses:
+        '204':
+          description: Suscripción eliminada.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  schemas:
+    PushSubscriptionRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        endpoint:
+          type: string
+        createdAt:
+          type: string
+          format: date-time

@@ -1,0 +1,155 @@
+tags:
+  - name: Fichajes
+    description: Ingreso y egreso de los entrenadores, y corrección de turnos por el administrador.
+paths:
+  /trainer/shifts/check-in:
+    post:
+      tags: [Fichajes]
+      summary: Marcar mi ingreso
+      description: |
+        Abre un turno para el entrenador autenticado. No puede haber dos turnos abiertos a la
+        vez: si ya tiene uno, responde 409. Solo entrenadores.
+      responses:
+        '201':
+          description: Turno abierto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Ya hay un turno abierto; hay que marcar el egreso antes de un nuevo ingreso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /trainer/shifts/check-out:
+    post:
+      tags: [Fichajes]
+      summary: Marcar mi egreso
+      description: Cierra el turno abierto del entrenador y calcula su duración. Solo entrenadores.
+      responses:
+        '200':
+          description: Turno cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: No hay un turno abierto para cerrar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /trainer/shifts:
+    get:
+      tags: [Fichajes]
+      summary: Ver mis turnos
+      description: |
+        Turnos del entrenador autenticado, opcionalmente filtrados por la fecha de ingreso.
+        Sin filtros devuelve todos. Solo entrenadores.
+      parameters:
+        - name: from
+          in: query
+          description: Desde esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601). Con solo el día, toma desde las 00:00 UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: Hasta esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601). Con solo el día, toma hasta las 23:59 UTC. No puede ser anterior a `from`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Turnos del entrenador.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/shifts/{id}:
+    put:
+      tags: [Fichajes]
+      summary: Corregir un turno
+      description: |
+        Para corregir olvidos, por ejemplo un egreso que el entrenador no marcó. Hay que enviar
+        al menos `checkIn` o `checkOut`; las fechas no pueden ser futuras, y el egreso no puede
+        ser anterior al ingreso. Recalcula la duración. Si no cambia nada, no modifica ni audita.
+        Queda registrado en la auditoría. Solo administradores.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del turno.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                checkIn:
+                  type: string
+                  format: date-time
+                checkOut:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: Turno corregido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    Shift:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        trainerId:
+          type: string
+          format: uuid
+        checkIn:
+          type: string
+          format: date-time
+        checkOut:
+          type: string
+          format: date-time
+          nullable: true
+          description: Es null mientras el turno está abierto.
+        durationMinutes:
+          type: integer
+          nullable: true
+          description: Duración del turno; es null mientras está abierto.
+        open:
+          type: boolean
+          description: Es true si el turno todavía no se cerró.

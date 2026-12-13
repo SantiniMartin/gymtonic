@@ -1,0 +1,99 @@
+tags:
+  - name: Precios
+    description: Precio de la mensualidad. Los precios no se modifican; se agregan nuevos con una fecha de vigencia.
+paths:
+  /admin/prices:
+    get:
+      tags: [Precios]
+      summary: Listar los precios de la mensualidad
+      description: Devuelve todos los precios cargados. Solo administradores.
+      responses:
+        '200':
+          description: Lista de precios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Price'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Precios]
+      summary: Cargar un precio nuevo
+      description: |
+        Agrega un precio con su fecha de inicio de vigencia. Los precios anteriores no se
+        modifican. La fecha no puede ser pasada (responde 400). La acción queda registrada
+        en la auditoría. Solo administradores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, validFrom]
+              properties:
+                amount:
+                  type: number
+                  exclusiveMinimum: true
+                  minimum: 0
+                  maximum: 9999999999.99
+                  description: Monto mayor a 0, con hasta 2 decimales.
+                  example: 25000
+                validFrom:
+                  type: string
+                  format: date
+                  description: Primer día de vigencia (YYYY-MM-DD). No puede ser anterior a hoy.
+                  example: '2026-12-15'
+      responses:
+        '201':
+          description: Precio creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Price'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /prices/current:
+    get:
+      tags: [Precios]
+      summary: Ver el precio vigente de la mensualidad
+      description: Disponible para cualquier usuario logueado, para que el alumno vea cuánto paga.
+      responses:
+        '200':
+          description: Precio vigente hoy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Price'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No hay un precio de mensualidad vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Price:
+      type: object
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+          description: Monto de la mensualidad.
+        validFrom:
+          type: string
+          format: date
+          description: Primer día en que rige este precio.
+        createdAt:
+          type: string
+          format: date-time

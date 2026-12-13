@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { env } from './config/env.js';
+import { createDocsRouter } from './modules/docs/docs.routes.js';
 import { accessRouter, adminAccessLogsRouter } from './modules/access/access.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -36,6 +38,7 @@ import { reportsRouter } from './modules/reports/reports.routes.js';
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
+if (env.DOCS_ENABLED) apiRouter.use('/docs', createDocsRouter());
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/auth', passwordRouter);
 apiRouter.use('/trainers', trainersRouter);

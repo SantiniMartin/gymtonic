@@ -1,0 +1,97 @@
+tags:
+  - name: Auditoría
+    description: Historial de las acciones sensibles que hacen los administradores. Solo administradores.
+paths:
+  /admin/audit-logs:
+    get:
+      tags: [Auditoría]
+      summary: Listar el historial de auditoría
+      description: |
+        Listado paginado de registros de auditoría, con filtros opcionales. Los filtros vacíos
+        se ignoran. Solo administradores.
+      parameters:
+        - name: entity
+          in: query
+          description: Filtrar por entidad afectada (por ejemplo `User`, `Payroll` o `MembershipPrice`).
+          schema:
+            type: string
+        - name: actorId
+          in: query
+          description: Filtrar por el administrador que hizo la acción.
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          description: |
+            Desde esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601). Con solo el día, toma desde
+            las 00:00 UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: |
+            Hasta esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601). Con solo el día, toma hasta
+            las 23:59 UTC. No puede ser anterior a `from`.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de registros de auditoría.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogs'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  schemas:
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Administrador que hizo la acción. Es null si la hizo el sistema (por ejemplo, un job automático).
+        action:
+          type: string
+          example: USER_ROLE_CHANGED
+          description: Qué se hizo.
+        entity:
+          type: string
+          example: User
+          description: Tipo de dato afectado.
+        entityId:
+          type: string
+          nullable: true
+          description: Id del dato afectado, si corresponde.
+        diff:
+          nullable: true
+          description: Detalle de lo que cambió (por ejemplo el valor anterior y el nuevo). Su forma depende de la acción.
+        createdAt:
+          type: string
+          format: date-time
+    PaginatedAuditLogs:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        total:
+          type: integer
+          description: Total de registros que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer

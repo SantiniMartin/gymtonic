@@ -1,0 +1,218 @@
+tags:
+  - name: Progreso
+    description: Registro de peso y altura del alumno a lo largo del tiempo, y su fecha de nacimiento. Solo alumnos.
+paths:
+  /me/progress:
+    get:
+      tags: [Progreso]
+      summary: Ver mis registros de progreso
+      description: Registros del alumno autenticado. Las dos fechas son opcionales.
+      parameters:
+        - name: from
+          in: query
+          description: Desde esta fecha (YYYY-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Hasta esta fecha (YYYY-MM-DD). No puede ser anterior a `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Registros de progreso.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProgressEntry'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Progreso]
+      summary: Cargar un registro de progreso
+      description: |
+        Hay que informar al menos el peso o la altura. Si no se envía la fecha, usa hoy. La edad
+        se calcula con la fecha de nacimiento del alumno y se guarda fija en el registro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressEntryInput'
+      responses:
+        '201':
+          description: Registro creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressEntry'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe el perfil del alumno.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/progress/{id}:
+    put:
+      tags: [Progreso]
+      summary: Editar un registro de progreso
+      description: |
+        Reemplaza el peso, la altura y las notas del registro. Si no se envía la fecha, el
+        registro conserva la suya. Si no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/ProgressId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressEntryInput'
+      responses:
+        '200':
+          description: Registro actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressEntry'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Progreso]
+      summary: Eliminar un registro de progreso
+      description: Si no existe o es de otro alumno, responde 404.
+      parameters:
+        - $ref: '#/components/parameters/ProgressId'
+      responses:
+        '204':
+          description: Registro eliminado.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/profile:
+    patch:
+      tags: [Progreso]
+      summary: Actualizar mi fecha de nacimiento
+      description: |
+        Por ahora solo permite cambiar la fecha de nacimiento (enviar `null` la borra). Tiene
+        que ser una fecha posible: no futura y desde 1900.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birthDate]
+              properties:
+                birthDate:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Fecha de nacimiento (YYYY-MM-DD), o `null` para borrarla.
+      responses:
+        '200':
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  birthDate:
+                    type: string
+                    format: date
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No existe el perfil del alumno.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  parameters:
+    ProgressId:
+      name: id
+      in: path
+      required: true
+      description: Id del registro de progreso.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ProgressEntryInput:
+      type: object
+      description: Hay que informar al menos `weightKg` o `heightCm`.
+      properties:
+        date:
+          type: string
+          format: date
+          description: Fecha del registro (YYYY-MM-DD). No puede ser futura. Si no se envía, usa hoy (al crear) o conserva la actual (al editar).
+        weightKg:
+          type: number
+          minimum: 20
+          maximum: 300
+          nullable: true
+        heightCm:
+          type: number
+          minimum: 50
+          maximum: 250
+          nullable: true
+        notes:
+          type: string
+          maxLength: 500
+          nullable: true
+    ProgressEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        weightKg:
+          type: number
+          nullable: true
+        heightCm:
+          type: number
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+          description: Edad del alumno a la fecha del registro.
+        bmi:
+          type: number
+          nullable: true
+          description: Índice de masa corporal, calculado con el peso y la altura.
+        notes:
+          type: string
+          nullable: true

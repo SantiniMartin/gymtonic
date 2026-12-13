@@ -1,0 +1,345 @@
+tags:
+  - name: Entrenadores
+    description: Listado de entrenadores activos y su disponibilidad, que el alumno consulta para elegir.
+  - name: Mis alumnos (entrenador)
+    description: Alumnos a cargo del entrenador, con su detalle, progreso y rutinas. Solo entrenadores.
+paths:
+  /trainers:
+    get:
+      tags: [Entrenadores]
+      summary: Listar los entrenadores activos
+      description: |
+        Listado paginado de entrenadores activos, con datos públicos (no incluye email ni
+        tarifas). Con `compatibleWithMySchedule=true` deja solo los entrenadores cuya
+        disponibilidad cubre los horarios del alumno autenticado. Disponible para cualquier
+        usuario logueado.
+      parameters:
+        - name: search
+          in: query
+          description: Texto libre para buscar entrenadores.
+          schema:
+            type: string
+        - name: compatibleWithMySchedule
+          in: query
+          description: Si es true, solo trae los entrenadores compatibles con los horarios del alumno.
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de entrenadores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTrainers'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /trainers/{id}:
+    get:
+      tags: [Entrenadores]
+      summary: Ver un entrenador
+      description: Solo encuentra entrenadores activos. Disponible para cualquier usuario logueado.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del entrenador.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Datos públicos del entrenador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trainer'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /trainer/students:
+    get:
+      tags: [Mis alumnos (entrenador)]
+      summary: Listar mis alumnos
+      description: |
+        Listado paginado de los alumnos del entrenador autenticado, con su último acceso, su
+        rutina activa y si adeuda cuotas. Solo entrenadores.
+      parameters:
+        - name: search
+          in: query
+          description: Texto libre para buscar alumnos (hasta 100 caracteres).
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de alumnos del entrenador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStudents'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /trainer/students/{id}:
+    get:
+      tags: [Mis alumnos (entrenador)]
+      summary: Ver el detalle de un alumno
+      description: |
+        Datos del alumno con sus horarios, su progreso y todas sus rutinas. Si el alumno no
+        existe, fue eliminado o es de otro entrenador, responde 404. Solo entrenadores.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del alumno.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalle del alumno.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    TrainerAvailability:
+      type: object
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Día de la semana, de 0 a 6.
+        startTime:
+          type: string
+          example: '09:00'
+        endTime:
+          type: string
+          example: '13:00'
+    Trainer:
+      type: object
+      description: Datos públicos de un entrenador. No incluye email ni tarifas.
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        specialty:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainerAvailability'
+    PaginatedTrainers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trainer'
+        total:
+          type: integer
+          description: Total de entrenadores que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    FeeStatus:
+      type: string
+      enum: [UP_TO_DATE, IN_DEBT]
+      description: UP_TO_DATE si el alumno está al día, IN_DEBT si adeuda cuotas vencidas según la regla de morosidad del gimnasio.
+    StudentActiveRoutine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StudentListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        lastAccessAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Último ingreso al gimnasio.
+        activeRoutine:
+          nullable: true
+          description: Rutina activa del alumno, si tiene una.
+          allOf:
+            - $ref: '#/components/schemas/StudentActiveRoutine'
+        feeStatus:
+          $ref: '#/components/schemas/FeeStatus'
+        overdueInvoices:
+          type: integer
+          description: Cantidad de cuotas vencidas sin pagar.
+    PaginatedStudents:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentListItem'
+        total:
+          type: integer
+          description: Total de alumnos que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    StudentSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          example: '18:00'
+        endTime:
+          type: string
+          example: '19:30'
+    StudentProgress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        weightKg:
+          type: number
+          nullable: true
+        heightCm:
+          type: number
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+        bmi:
+          type: number
+          nullable: true
+          description: Índice de masa corporal, calculado con el peso y la altura.
+        notes:
+          type: string
+          nullable: true
+    StudentRoutine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        active:
+          type: boolean
+    StudentDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        membershipStartDate:
+          type: string
+          format: date
+        lastAccessAt:
+          type: string
+          format: date-time
+          nullable: true
+        feeStatus:
+          $ref: '#/components/schemas/FeeStatus'
+        overdueInvoices:
+          type: integer
+          description: Cantidad de cuotas vencidas sin pagar.
+        activeRoutine:
+          nullable: true
+          description: Rutina activa del alumno, si tiene una.
+          allOf:
+            - $ref: '#/components/schemas/StudentRoutine'
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentSchedule'
+        progress:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentProgress'
+        routines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentRoutine'

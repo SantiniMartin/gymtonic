@@ -77,6 +77,7 @@ pnpm dev
 
 - **Web:** http://localhost:5173 (redirige a `/login`)
 - **API:** http://localhost:4000/api (salud: `/api/health` y `/api/health/ready`)
+- **Documentación de la API (Swagger):** http://localhost:4000/api/docs
 - **Mailhog (emails de desarrollo):** http://localhost:8025
 
 > Si ya tenés un PostgreSQL, Redis u otro servicio local ocupando los puertos `5432` o `6379`, mapeá los de Docker a otros (por ejemplo `5434` y `6380`) en un archivo local `docker-compose.override.yml` (ignorado por git) y actualizá los puertos en `apps/api/.env`.
@@ -182,7 +183,7 @@ docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-
 - [x] **Fase 8:** fichaje de entrenadores, salario y nómina admin
 - [x] **Fase 9:** dashboard y exportación a Excel
 - [x] **Fase 10:** PWA backend (Web Push y sincronización offline)
-- [ ] **Fase 11:** calidad y deploy _(hecho CI `#35` y deploy Azure `#36`; falta Swagger `#33` y tests con DB `#34`)_
+- [ ] **Fase 11:** calidad y deploy _(hecho Swagger `#33`, CI `#35` y deploy Azure `#36`; falta tests con DB `#34`)_
 
 ### Frontend (Next.js)
 

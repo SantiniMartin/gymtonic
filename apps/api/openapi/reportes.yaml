@@ -1,0 +1,68 @@
+tags:
+  - name: Reportes
+    description: Descarga de reportes del gimnasio en Excel. Solo administradores.
+paths:
+  /admin/reports/{file}:
+    get:
+      tags: [Reportes]
+      summary: Descargar un reporte en Excel
+      description: |
+        Genera el reporte y lo devuelve como una descarga (`Content-Disposition: attachment`),
+        con el nombre `reporte-{tipo}-{desde}-a-{hasta}.xlsx`. La respuesta nunca se guarda en
+        caché. El tipo se pide en la ruta, como `ingresos.xlsx`. Las fechas funcionan igual que en
+        el dashboard: hora de Argentina (UTC-3), `from` y `to` se envían juntos, si no se envía
+        ninguno usa el mes en curso y el rango no puede superar los 366 días. Solo
+        administradores.
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: |
+            Reporte que se quiere, con la extensión `.xlsx`. Los tipos son `ingresos`,
+            `estado-pagos`, `nomina`, `accesos` y `dashboard`. También se aceptan algunos nombres
+            alternativos, como `income`, `payroll`, `access` o `payments-status`, y con tildes
+            (`nómina`).
+          schema:
+            type: string
+            example: ingresos.xlsx
+        - name: from
+          in: query
+          description: Primer día del rango (YYYY-MM-DD). Se envía junto con `to`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Último día del rango, inclusive (YYYY-MM-DD). No puede ser anterior a `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Archivo de Excel con el reporte.
+          headers:
+            Content-Disposition:
+              description: Descarga con el nombre del archivo, por ejemplo `attachment; filename="reporte-ingresos-2026-12-01-a-2026-12-31.xlsx"`.
+              schema:
+                type: string
+            Cache-Control:
+              description: Siempre `private, no-store`.
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: |
+            El nombre del archivo no termina en `.xlsx`, el tipo de reporte no existe, o las
+            fechas son inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'

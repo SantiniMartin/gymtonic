@@ -1,0 +1,112 @@
+tags:
+  - name: Notificaciones
+    description: Avisos dentro de la app (cuotas por vencer, deuda, pagos confirmados, rutinas nuevas y nóminas pagas). Disponibles para cualquier usuario logueado.
+paths:
+  /notifications:
+    get:
+      tags: [Notificaciones]
+      summary: Ver mis notificaciones
+      description: |
+        Avisos de la app del usuario autenticado, del más nuevo al más viejo, hasta un máximo de
+        100. Con `unread=true` trae solo los que todavía no leyó. Las notificaciones que se
+        mandan por email o push no aparecen acá: solo las de la app.
+      parameters:
+        - name: unread
+          in: query
+          description: Si es true (o 1), trae solo las no leídas. Si es false (o 0) o no se envía, trae todas.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Notificaciones del usuario.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /notifications/read-all:
+    patch:
+      tags: [Notificaciones]
+      summary: Marcar todas como leídas
+      description: Marca como leídas todas las notificaciones pendientes del usuario autenticado.
+      responses:
+        '200':
+          description: Cantidad de notificaciones que se marcaron como leídas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated:
+                    type: integer
+                    description: Notificaciones que estaban sin leer y pasaron a leídas.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /notifications/{id}/read:
+    patch:
+      tags: [Notificaciones]
+      summary: Marcar una notificación como leída
+      description: |
+        Si ya estaba leída, la devuelve sin cambiar la fecha de lectura. Si no existe o es de otro
+        usuario, responde 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id de la notificación.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notificación leída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    NotificationType:
+      type: string
+      enum:
+        - DUE_SOON
+        - DEBT_ONE
+        - ACCESS_BLOCKED
+        - ROUTINE_ASSIGNED
+        - PAYMENT_CONFIRMED
+        - PAYROLL_PAID
+      description: |
+        Tipo de aviso: cuota por vencer, una cuota adeudada, acceso bloqueado por deuda,
+        rutina asignada, pago confirmado o nómina pagada.
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+        body:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Es null mientras la notificación no se leyó.
+        createdAt:
+          type: string
+          format: date-time

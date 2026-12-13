@@ -1,0 +1,173 @@
+tags:
+  - name: Ejercicios
+    description: Catálogo de ejercicios (viene de ExerciseDB y se guarda una copia local para responder más rápido y poder seguir funcionando si ese servicio falla).
+paths:
+  /exercises:
+    get:
+      tags: [Ejercicios]
+      summary: Buscar ejercicios
+      description: |
+        Listado paginado con filtros opcionales. Los filtros de texto se pasan a ExerciseDB y
+        los resultados se guardan en una copia local. Si ExerciseDB no responde, la búsqueda se
+        hace sobre esa copia local. Disponible para cualquier usuario logueado; los alumnos
+        tienen que haber completado el onboarding.
+      parameters:
+        - name: search
+          in: query
+          description: Texto a buscar en el nombre del ejercicio.
+          schema:
+            type: string
+        - name: bodyPart
+          in: query
+          description: Parte del cuerpo (se pasa a minúsculas). Los valores posibles salen de `/exercises/filters`.
+          schema:
+            type: string
+        - name: equipment
+          in: query
+          description: Equipamiento (se pasa a minúsculas). Los valores posibles salen de `/exercises/filters`.
+          schema:
+            type: string
+        - name: target
+          in: query
+          description: Músculo trabajado (se pasa a minúsculas). Los valores posibles salen de `/exercises/filters`.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de ejercicios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExercises'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /exercises/filters:
+    get:
+      tags: [Ejercicios]
+      summary: Ver los valores disponibles para filtrar
+      description: |
+        Devuelve las partes del cuerpo, los equipamientos y los músculos que se pueden usar como
+        filtro en la búsqueda. Si ExerciseDB no responde, se arman con los ejercicios que ya
+        están guardados localmente.
+      responses:
+        '200':
+          description: Valores para filtrar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExerciseFilters'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /exercises/{externalId}:
+    get:
+      tags: [Ejercicios]
+      summary: Ver un ejercicio
+      description: |
+        Si la copia local está vigente, responde con ella sin consultar a ExerciseDB. Si venció
+        o no existe, la consulta y la actualiza. Si ExerciseDB falla y hay una copia local
+        (aunque esté vencida), devuelve esa copia.
+      parameters:
+        - name: externalId
+          in: path
+          required: true
+          description: Identificador del ejercicio en el catálogo (hasta 64 caracteres, sin espacios ni barras).
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: Ejercicio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: El ejercicio no existe en el catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: ExerciseDB no está disponible y el ejercicio no está guardado localmente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Exercise:
+      type: object
+      properties:
+        externalId:
+          type: string
+          description: Identificador del ejercicio en el catálogo.
+        name:
+          type: string
+        gifUrl:
+          type: string
+          nullable: true
+          description: Animación que muestra cómo se hace el ejercicio.
+        targetMuscles:
+          type: array
+          items:
+            type: string
+        bodyParts:
+          type: array
+          items:
+            type: string
+        equipments:
+          type: array
+          items:
+            type: string
+        secondaryMuscles:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          description: Pasos del ejercicio.
+          items:
+            type: string
+    ExerciseFilters:
+      type: object
+      properties:
+        bodyParts:
+          type: array
+          items:
+            type: string
+        equipments:
+          type: array
+          items:
+            type: string
+        targetMuscles:
+          type: array
+          items:
+            type: string
+    PaginatedExercises:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exercise'
+        total:
+          type: integer
+          description: Total de ejercicios que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer

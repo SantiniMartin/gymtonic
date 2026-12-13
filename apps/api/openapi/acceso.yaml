@@ -1,0 +1,182 @@
+tags:
+  - name: Acceso
+    description: Control de ingreso al gimnasio por QR (recepción) e historial de ingresos. Solo administradores.
+paths:
+  /access/scan:
+    post:
+      tags: [Acceso]
+      summary: Registrar el ingreso de un alumno escaneando su QR
+      description: |
+        Lo usa recepción (o un kiosco con rol de administrador). Valida el QR, cuenta las
+        cuotas impagas del alumno y decide si puede entrar:
+        `ALLOWED` sin deuda, `WARNED` con 1 cuota impaga (entra, con aviso) y `DENIED`
+        con 2 o más cuotas impagas o con el usuario inactivo.
+
+        Si el mismo alumno escanea de nuevo a los pocos segundos y da el mismo resultado,
+        no se duplica el registro: la respuesta devuelve el existente con `duplicate: true`.
+        Solo administradores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  maxLength: 2048
+                  description: Contenido del QR del alumno.
+      responses:
+        '200':
+          description: Resultado del escaneo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanAccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: No autenticado, o el QR es inválido, venció o fue rotado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: El alumno del QR no existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Demasiados escaneos seguidos; probá de nuevo en un momento.
+  /admin/access-logs:
+    get:
+      tags: [Acceso]
+      summary: Listar el historial de ingresos
+      description: Listado paginado de ingresos, con filtros opcionales. Solo administradores.
+      parameters:
+        - name: from
+          in: query
+          description: Desde esta fecha (YYYY-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Hasta esta fecha (YYYY-MM-DD). No puede ser anterior a `from`.
+          schema:
+            type: string
+            format: date
+        - name: result
+          in: query
+          description: Filtrar por resultado del ingreso.
+          schema:
+            $ref: '#/components/schemas/AccessResult'
+        - name: memberId
+          in: query
+          description: Filtrar por alumno.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de ingresos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccessLogs'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  schemas:
+    AccessResult:
+      type: string
+      enum: [ALLOWED, WARNED, DENIED]
+      description: Resultado del ingreso. ALLOWED entra, WARNED entra con aviso de deuda y DENIED no entra.
+    AccessMember:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+    ScanAccessResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id del registro de ingreso.
+        result:
+          $ref: '#/components/schemas/AccessResult'
+        reason:
+          type: string
+          nullable: true
+          description: Motivo del resultado, para mostrar en recepción.
+        warning:
+          type: string
+          nullable: true
+          description: Aviso adicional, por ejemplo una cuota por vencer.
+        unpaidInvoices:
+          type: integer
+          description: Cantidad de cuotas impagas.
+        nextDueDate:
+          type: string
+          format: date
+          nullable: true
+          description: Próximo vencimiento, si lo hay.
+        scannedAt:
+          type: string
+          format: date-time
+        duplicate:
+          type: boolean
+          description: Es true si ya había un registro igual de hace pocos segundos.
+        member:
+          $ref: '#/components/schemas/AccessMember'
+    AccessLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        result:
+          $ref: '#/components/schemas/AccessResult'
+        reason:
+          type: string
+          nullable: true
+        unpaidInvoices:
+          type: integer
+        scannedAt:
+          type: string
+          format: date-time
+        member:
+          $ref: '#/components/schemas/AccessMember'
+    PaginatedAccessLogs:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessLog'
+        total:
+          type: integer
+          description: Total de ingresos que cumplen el filtro, sin contar la paginación.
+        page:
+          type: integer
+        pageSize:
+          type: integer
