@@ -151,4 +151,4 @@ La API se empaqueta con [`apps/api/Dockerfile`](apps/api/Dockerfile) (multi-stag
 - [x] **Fase 8:** fichaje de entrenadores, salario y nómina admin
 - [ ] **Fase 9:** dashboard y exportación a Excel _(`#29`, `#30`)_
 - [ ] **Fase 10:** PWA backend _(`#31`, `#32`)_
-- [ ] **Fase 11:** calidad y deploy _(hecho CI `#35` y deploy Azure `#36`; falta Swagger `#33` y tests DB `#34`)_
+- [ ] **Fase 11:** calidad y deploy _(hecho Swagger `#33`, CI `#35` y deploy Azure `#36`; falta tests DB `#34`)_
