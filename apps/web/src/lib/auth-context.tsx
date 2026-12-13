@@ -18,6 +18,7 @@ import {
   type AuthResponse,
   type AuthUser,
 } from './api';
+import { clearOfflineData } from './offline-checks';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -60,7 +61,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Refresh automático por un 401 en cualquier petición, o sesión vencida/revocada.
   useEffect(() => onSessionChange(setUser), []);
-
   const login = useCallback(async (email: string, password: string) => {
     const res = await api<AuthResponse>('/auth/login', {
       method: 'POST',
@@ -80,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Aunque falle la red, la sesión local se cierra igual.
     }
+    void clearOfflineData();
     sessionVersion.current += 1;
     setAccessToken(null);
     setUser(null);

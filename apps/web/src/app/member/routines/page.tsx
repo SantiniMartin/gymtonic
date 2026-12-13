@@ -9,6 +9,8 @@ import { bodyPartLabel, equipmentLabel, exerciseName, muscleLabel } from '@/lib/
 import { api, apiBlob, describeApiError } from '@/lib/api';
 import { saveBlob } from '@/lib/download';
 import { localDateKey, formatShortDate } from '@/lib/home';
+import { enqueueCheck, isNetworkError } from '@/lib/offline-checks';
+import { CHECKS_SYNCED_EVENT } from '@/components/routines/OfflineSync';
 import {
   addDays,
   buildSessions,
@@ -71,6 +73,19 @@ export default function MemberRoutinesPage() {
   }, [todayKey]);
 
   const routine = routines?.find((r) => r.id === routineId) ?? null;
+  const routineStart = routine?.startDate ?? null;
+  useEffect(() => {
+    if (!routineStart) return;
+    async function reload() {
+      try {
+        setChecks(await fetchChecks(routineStart!, todayKey));
+      } catch {
+        // Si falla, se conservan los checks que ya están en pantalla.
+      }
+    }
+    window.addEventListener(CHECKS_SYNCED_EVENT, reload);
+    return () => window.removeEventListener(CHECKS_SYNCED_EVENT, reload);
+  }, [routineStart, todayKey]);
   const days = useMemo(
     () => (routine ? [...routine.days].sort((a, b) => a.order - b.order) : []),
     [routine],
@@ -126,11 +141,22 @@ export default function MemberRoutinesPage() {
         const clientId = newClientId();
         const tmp = makeCheck(d, exercise, `tmp-${clientId}`, clientId);
         setChecks((cur) => [...cur, tmp]);
-        const created = await api<CheckItem>('/me/routines/checks', {
-          method: 'POST',
-          json: { routineDayId: d.id, routineExerciseId: exercise.id, clientId },
-        });
-        setChecks((cur) => cur.map((c) => (c.id === tmp.id ? created : c)));
+        try {
+          const created = await api<CheckItem>('/me/routines/checks', {
+            method: 'POST',
+            json: { routineDayId: d.id, routineExerciseId: exercise.id, clientId },
+          });
+          setChecks((cur) => cur.map((c) => (c.id === tmp.id ? created : c)));
+        } catch (err) {
+          if (!isNetworkError(err)) throw err;
+          // Sin conexión: el check queda tildado en pantalla y se sincroniza al reconectar.
+          enqueueCheck({
+            clientId,
+            routineDayId: d.id,
+            routineExerciseId: exercise.id,
+            completedAt: tmp.completedAt,
+          });
+        }
         return;
       }
 
@@ -156,17 +182,26 @@ export default function MemberRoutinesPage() {
       makeCheck(d, exercise, `tmp-${clientId}`, clientId),
     );
     setChecks((cur) => [...cur, ...temps]);
-    const res = await api<{ items: CheckItem[] }>('/me/routines/checks/batch', {
-      method: 'POST',
-      json: {
-        checks: items.map(({ exercise, clientId }) => ({
-          clientId,
-          routineDayId: d.id,
-          routineExerciseId: exercise.id,
-        })),
-      },
-    });
-    setChecks((cur) => [...cur.filter((c) => !c.id.startsWith('tmp-')), ...res.items]);
+    const batch = items.map(({ exercise, clientId }) => ({
+      clientId,
+      routineDayId: d.id,
+      routineExerciseId: exercise.id,
+    }));
+    try {
+      const res = await api<{ items: CheckItem[] }>('/me/routines/checks/batch', {
+        method: 'POST',
+        json: { checks: batch },
+      });
+      const sent = new Set(batch.map((c) => c.clientId));
+      setChecks((cur) => [
+        ...cur.filter((c) => !c.clientId || !sent.has(c.clientId)),
+        ...res.items,
+      ]);
+    } catch (err) {
+      if (!isNetworkError(err)) throw err;
+      const completedAt = new Date().toISOString();
+      batch.forEach((c) => enqueueCheck({ ...c, completedAt }));
+    }
   }
 
   const toggleDay = (d: RoutineDay) =>

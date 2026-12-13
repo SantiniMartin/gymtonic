@@ -13,6 +13,7 @@ import {
   type Role,
 } from '@/lib/notifications';
 import { cn } from '@/components/ui';
+import { PushToggle } from '@/components/PushToggle';
 
 /** Cada cuánto se consulta si hay avisos nuevos mientras la pantalla está abierta. */
 export const NOTIFICATIONS_POLL_MS = 60_000;
@@ -220,6 +221,7 @@ export function NotificationsPopover({ role }: { role: Role }) {
               })}
             </ul>
           )}
+          <PushToggle />
         </div>
       )}
     </div>
