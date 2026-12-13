@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "html5-qrcode": "2.3.9",
     "lucide-react": "^1.0.0",
     "next": "^16.5.1",
     "qrcode.react": "^4.2.0",
