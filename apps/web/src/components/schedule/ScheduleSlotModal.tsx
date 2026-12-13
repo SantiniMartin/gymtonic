@@ -46,7 +46,16 @@ function SlotForm({
   serverError,
 }: Omit<ScheduleSlotModalProps, 'open' | 'eyebrow'>) {
   const initial = editingIndex !== undefined ? existing[editingIndex] : undefined;
-  const [slot, setSlot] = useState<TimeSlot>(initial ?? DEFAULT_SLOT);
+  // Para una franja nueva se propone el primer día libre, así no abre marcando una superposición.
+  const [slot, setSlot] = useState<TimeSlot>(
+    () =>
+      initial ?? {
+        ...DEFAULT_SLOT,
+        dayOfWeek:
+          WEEK_DAYS.find((d) => !existing.some((s) => s.dayOfWeek === d.value))?.value ??
+          DEFAULT_SLOT.dayOfWeek,
+      },
+  );
 
   const hourOptions = useMemo(() => {
     const base = timeOptions();

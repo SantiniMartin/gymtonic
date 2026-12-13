@@ -72,6 +72,8 @@ test.describe('Onboarding del socio', () => {
 
     await page.getByRole('button', { name: /Agregar otra franja horaria/ }).click();
     dialog = page.getByRole('dialog');
+    // El diálogo propone el primer día libre: se vuelve al lunes, que ya tiene una franja.
+    await dialog.getByRole('button', { name: 'Lun', exact: true }).click();
     await dialog.getByLabel('Hora de inicio').selectOption('19:00');
     await dialog.getByLabel('Hora de fin').selectOption('20:00');
     await expect(dialog.getByText(/se superpone/i)).toBeVisible();

@@ -10,6 +10,7 @@ import { getInitials, isNavItemActive, NAVIGATION, type NavItem } from '@/lib/na
 import { cn, Drawer } from '@/components/ui';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { NotificationsPopover } from './NotificationsPopover';
+import { SidebarTrainer } from '@/components/member/SidebarTrainer';
 import { ThemeSwitch } from './ThemeSwitch';
 
 function SidebarLink({
@@ -98,6 +99,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="flex-1">{navList()}</div>
+
+        {isMember && <SidebarTrainer />}
 
         <div className="flex flex-col gap-1.5">
           <p className="truncate text-sm leading-[1.45] text-text">{user.fullName}</p>
