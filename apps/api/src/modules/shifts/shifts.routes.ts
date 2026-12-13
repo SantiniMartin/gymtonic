@@ -12,9 +12,10 @@ trainerShiftsRouter.post('/check-in', shiftController.checkIn);
 trainerShiftsRouter.post('/check-out', shiftController.checkOut);
 trainerShiftsRouter.get('/', shiftController.list);
 
-/** Montado en /admin/shifts: el admin corrige turnos (por ejemplo, olvidos de egreso). */
+/** Montado en /admin/shifts: el admin revisa y corrige turnos (por ejemplo, olvidos de egreso). */
 export const adminShiftsRouter = Router();
 
 adminShiftsRouter.use(requireAuth, requireRole('ADMIN'));
 
+adminShiftsRouter.get('/', shiftController.listForAdmin);
 adminShiftsRouter.put('/:id', shiftController.correct);

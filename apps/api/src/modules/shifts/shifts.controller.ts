@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import { ListShiftsQueryDto, ShiftIdParamsDto, UpdateShiftDto } from './shifts.dto.js';
+import {
+  AdminListShiftsQueryDto,
+  ListShiftsQueryDto,
+  ShiftIdParamsDto,
+  UpdateShiftDto,
+} from './shifts.dto.js';
 import { shiftService } from './shifts.service.js';
 
 export class ShiftController {
@@ -16,6 +21,12 @@ export class ShiftController {
   list = async (req: Request, res: Response) => {
     const query = ListShiftsQueryDto.fromQuery(req.query);
     const shifts = await shiftService.list(req.user!.id, query);
+    res.json(shifts);
+  };
+
+  listForAdmin = async (req: Request, res: Response) => {
+    const { trainerId, range } = AdminListShiftsQueryDto.fromQuery(req.query);
+    const shifts = await shiftService.list(trainerId, range);
     res.json(shifts);
   };
 

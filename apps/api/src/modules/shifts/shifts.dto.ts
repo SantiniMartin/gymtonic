@@ -48,6 +48,21 @@ export class ListShiftsQueryDto {
   }
 }
 
+/** GET /api/admin/shifts?trainerId=&from=&to= — turnos de un entrenador. */
+export class AdminListShiftsQueryDto {
+  constructor(
+    public readonly trainerId: string,
+    public readonly range: ListShiftsQueryDto,
+  ) {}
+
+  static fromQuery(query: Record<string, unknown>): AdminListShiftsQueryDto {
+    if (!isUuid(query.trainerId)) {
+      throw HttpError.validation(['trainerId: debe ser un UUID válido']);
+    }
+    return new AdminListShiftsQueryDto(query.trainerId, ListShiftsQueryDto.fromQuery(query));
+  }
+}
+
 /** Parámetro :id de PUT /api/admin/shifts/:id */
 export class ShiftIdParamsDto {
   constructor(public readonly id: string) {}
@@ -73,11 +88,15 @@ function parseBodyDate(field: string, value: unknown, errors: string[]): Date | 
   return date;
 }
 
+const MAX_NOTE = 300;
+
 /** PUT /api/admin/shifts/:id — corrección de un turno (checkIn y/o checkOut). */
 export class UpdateShiftDto {
   constructor(
     public readonly checkIn: Date | undefined,
     public readonly checkOut: Date | undefined,
+    /** Motivo de la corrección: queda en la auditoría. */
+    public readonly note: string | undefined,
   ) {}
 
   static fromBody(body: unknown): UpdateShiftDto {
@@ -90,9 +109,13 @@ export class UpdateShiftDto {
     if (data.checkIn === undefined && data.checkOut === undefined) {
       errors.push('Enviá al menos uno de los campos: checkIn, checkOut');
     }
+    const note = typeof data.note === 'string' ? data.note.trim() : data.note;
+    if (note !== undefined && (typeof note !== 'string' || note.length > MAX_NOTE)) {
+      errors.push(`note: debe ser un texto de hasta ${MAX_NOTE} caracteres`);
+    }
     if (errors.length > 0) throw HttpError.validation(errors);
 
-    return new UpdateShiftDto(checkIn, checkOut);
+    return new UpdateShiftDto(checkIn, checkOut, (note as string | undefined) || undefined);
   }
 }
 
