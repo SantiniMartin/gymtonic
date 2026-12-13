@@ -14,7 +14,7 @@ export class QrController {
   /** POST /api/admin/members/:id/qr/rotate */
   rotate = async (req: Request, res: Response) => {
     const { id } = MemberIdParamsDto.fromParams(req.params);
-    await qrService.rotate(id);
+    await qrService.rotate(id, req.user!.id);
     res.status(204).send();
   };
 }

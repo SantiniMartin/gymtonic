@@ -8,6 +8,10 @@ const ROLES = Object.values(Role);
 const STATUSES = Object.values(UserStatus);
 const NAME_MAX_LENGTH = 100;
 const PHONE_MAX_LENGTH = 30;
+const SPECIALTY_MAX_LENGTH = 100;
+const BIO_MAX_LENGTH = 1000;
+/** Tope de las columnas Decimal(12, 2). */
+const RATE_MAX = 9_999_999_999.99;
 
 // ───────────────────────── Validaciones compartidas ─────────────────────────
 
@@ -50,6 +54,60 @@ function parsePersonalData(body: any, errors: string[]): PersonalData {
     lastName: String(body?.lastName ?? '').trim(),
     phone: typeof phone === 'string' && phone.trim() !== '' ? phone.trim() : null,
   };
+}
+
+/** Parámetros de liquidación y sala de un entrenador. Solo se cambian los que vienen. */
+export interface TrainerProfileInput {
+  hourlyRate?: number;
+  perStudentRate?: number;
+  specialty?: string | null;
+  bio?: string | null;
+}
+
+function parseTrainerProfile(raw: unknown, errors: string[]): TrainerProfileInput | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    errors.push('trainerProfile: debe ser un objeto');
+    return undefined;
+  }
+  const body = raw as Record<string, unknown>;
+  const profile: TrainerProfileInput = {};
+
+  for (const field of ['hourlyRate', 'perStudentRate'] as const) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > RATE_MAX) {
+      errors.push(`trainerProfile.${field}: debe ser un número mayor o igual a 0`);
+    } else {
+      profile[field] = Math.round(value * 100) / 100;
+    }
+  }
+
+  for (const [field, max] of [
+    ['specialty', SPECIALTY_MAX_LENGTH],
+    ['bio', BIO_MAX_LENGTH],
+  ] as const) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (value !== null && (typeof value !== 'string' || value.trim().length > max)) {
+      errors.push(`trainerProfile.${field}: debe ser un texto de hasta ${max} caracteres`);
+    } else {
+      profile[field] = value?.trim() || null;
+    }
+  }
+
+  return profile;
+}
+
+/** `reassignStudentsTo` opcional: a qué entrenador pasan los alumnos. */
+function parseReassignTo(raw: unknown, errors: string[]): string | null {
+  const value = raw ?? null;
+  if (value === null || value === '') return null;
+  if (!isUuid(value)) {
+    errors.push('reassignStudentsTo: debe ser un UUID válido');
+    return null;
+  }
+  return value;
 }
 
 // ───────────────────────── DTOs de entrada ─────────────────────────
@@ -146,13 +204,16 @@ export class UpdateUserDto implements PersonalData {
     public readonly firstName: string,
     public readonly lastName: string,
     public readonly phone: string | null,
+    /** Solo para entrenadores; `undefined` si el request no lo trae. */
+    public readonly trainerProfile?: TrainerProfileInput,
   ) {}
 
   static fromBody(body: any): UpdateUserDto {
     const errors: string[] = [];
     const data = parsePersonalData(body, errors);
+    const trainerProfile = parseTrainerProfile(body?.trainerProfile, errors);
     if (errors.length > 0) throw HttpError.validation(errors);
-    return new UpdateUserDto(data.email, data.firstName, data.lastName, data.phone);
+    return new UpdateUserDto(data.email, data.firstName, data.lastName, data.phone, trainerProfile);
   }
 }
 
@@ -168,10 +229,7 @@ export class ChangeRoleDto {
     const errors: string[] = [];
     if (!isOneOf(body?.role, ROLES)) errors.push(`role: debe ser uno de ${ROLES.join(', ')}`);
 
-    const reassignTo = body?.reassignStudentsTo ?? null;
-    if (reassignTo !== null && !isUuid(reassignTo)) {
-      errors.push('reassignStudentsTo: debe ser un UUID válido');
-    }
+    const reassignTo = parseReassignTo(body?.reassignStudentsTo, errors);
 
     if (errors.length > 0) throw HttpError.validation(errors);
     return new ChangeRoleDto(body.role, reassignTo);
@@ -180,13 +238,32 @@ export class ChangeRoleDto {
 
 /** PATCH /api/admin/users/:id/status */
 export class ChangeStatusDto {
-  constructor(public readonly status: UserStatus) {}
+  constructor(
+    public readonly status: UserStatus,
+    /** Solo al desactivar a un entrenador: a quién pasan sus alumnos. */
+    public readonly reassignStudentsTo: string | null = null,
+  ) {}
 
   static fromBody(body: any): ChangeStatusDto {
+    const errors: string[] = [];
     if (!isOneOf(body?.status, STATUSES)) {
-      throw HttpError.validation([`status: debe ser uno de ${STATUSES.join(', ')}`]);
+      errors.push(`status: debe ser uno de ${STATUSES.join(', ')}`);
     }
-    return new ChangeStatusDto(body.status);
+    const reassignTo = parseReassignTo(body?.reassignStudentsTo, errors);
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new ChangeStatusDto(body.status, reassignTo);
+  }
+}
+
+/** Query de DELETE /api/admin/users/:id?reassignStudentsTo= */
+export class DeleteUserQueryDto {
+  constructor(public readonly reassignStudentsTo: string | null) {}
+
+  static fromQuery(query: Record<string, unknown>): DeleteUserQueryDto {
+    const errors: string[] = [];
+    const reassignTo = parseReassignTo(query.reassignStudentsTo, errors);
+    if (errors.length > 0) throw HttpError.validation(errors);
+    return new DeleteUserQueryDto(reassignTo);
   }
 }
 

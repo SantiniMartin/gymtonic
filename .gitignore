@@ -8,6 +8,10 @@ coverage/
 !.env.example
 .DS_Store
 .vite/
+.next/
+out/
+apps/web/next-env.d.ts
+apps/web/AGENTS.md
 *.tsbuildinfo
 playwright-report/
 test-results/

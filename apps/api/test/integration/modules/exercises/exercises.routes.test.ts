@@ -9,7 +9,6 @@ import {
   exerciseDbClient,
   type ExternalExercise,
 } from '../../../../src/modules/exercises/exercisedb.client.js';
-import { exerciseService } from '../../../../src/modules/exercises/exercises.service.js';
 import { memberRepository } from '../../../../src/modules/members/members.repository.js';
 
 const cacheStore = new Map<string, ExerciseCache>();
@@ -26,9 +25,7 @@ vi.mock('../../../../src/modules/exercises/exercisedb.client.js', async (importO
   return {
     ...actual,
     exerciseDbClient: {
-      searchExercises: vi.fn(),
       getExerciseById: vi.fn(),
-      getFilters: vi.fn(),
     },
   };
 });
@@ -146,7 +143,6 @@ const app = createApp();
 beforeEach(() => {
   vi.clearAllMocks();
   cacheStore.clear();
-  exerciseService.clearFiltersCache();
   vi.mocked(memberRepository.findOnboardingStatus).mockResolvedValue({
     onboardingCompleted: true,
   });
@@ -169,51 +165,31 @@ describe('GET /api/exercises', () => {
     expect(res.body.error.code).toBe('ONBOARDING_REQUIRED');
   });
 
-  it('hace proxy a ExerciseDB, guarda en ExerciseCache y si ExerciseDB cae responde desde caché', async () => {
-    vi.mocked(exerciseDbClient.searchExercises).mockResolvedValueOnce({
-      items: [benchPress, latPulldown],
-      total: 2,
-    });
+  it('busca y filtra en el catálogo guardado', async () => {
+    cacheStore.set(benchPress.externalId, { ...benchPress, fetchedAt: new Date() });
+    cacheStore.set(latPulldown.externalId, { ...latPulldown, fetchedAt: new Date() });
 
-    // 1) Primera búsqueda: ExerciseDB responde OK → persiste en ExerciseCache
-    const onlineRes = await request(app)
-      .get('/api/exercises?page=1&pageSize=10')
-      .set('Authorization', bearer('TRAINER'));
-
-    expect(onlineRes.status).toBe(200);
-    expect(onlineRes.body.total).toBe(2);
-    expect(cacheStore.size).toBe(2);
-
-    // 2) ExerciseDB cae → la búsqueda filtrada responde desde ExerciseCache
-    vi.mocked(exerciseDbClient.searchExercises).mockRejectedValueOnce(
-      new ExerciseDbError('ExerciseDB caído', 503),
-    );
-
-    const offlineRes = await request(app)
+    const res = await request(app)
       .get('/api/exercises?bodyPart=CHEST&equipment=barbell')
       .set('Authorization', bearer('MEMBER'));
 
-    expect(offlineRes.status).toBe(200);
-    expect(offlineRes.body.total).toBe(1);
-    expect(offlineRes.body.items[0].externalId).toBe('EIeI8Vf');
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items[0].externalId).toBe('EIeI8Vf');
   });
 });
 
 describe('GET /api/exercises/filters', () => {
-  it('devuelve las listas de filtros desde ExerciseDB y cae a caché si ExerciseDB falla', async () => {
+  it('devuelve las listas presentes en el catálogo', async () => {
     cacheStore.set(benchPress.externalId, { ...benchPress, fetchedAt: new Date() });
     cacheStore.set(latPulldown.externalId, { ...latPulldown, fetchedAt: new Date() });
 
-    vi.mocked(exerciseDbClient.getFilters).mockRejectedValueOnce(
-      new ExerciseDbError('Connection refused'),
-    );
-
-    const fallbackRes = await request(app)
+    const res = await request(app)
       .get('/api/exercises/filters')
       .set('Authorization', bearer('TRAINER'));
 
-    expect(fallbackRes.status).toBe(200);
-    expect(fallbackRes.body).toEqual({
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
       bodyParts: ['back', 'chest'],
       equipments: ['barbell', 'cable'],
       targetMuscles: ['lats', 'pectorals'],

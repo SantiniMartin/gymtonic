@@ -1,0 +1,181 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Tokens del Sistema de Diseño GYM TONIC (Figma · 66 frames Oscuro / Claro)
+ * Por defecto inicia en Modo Oscuro ("Volt Fitness").
+ * ────────────────────────────────────────────────────────────────────────── */
+:root,
+[data-theme='dark'],
+.dark {
+  color-scheme: dark;
+
+  /* Superficies */
+  --gt-bg: #0e1012;
+  --gt-bg-deep: #0b0d0f;
+  --gt-surface: #14181d;
+  --gt-surface-alt: #161b22;
+  --gt-surface-muted: #1c222a;
+  --gt-surface-inset: #101317;
+  --gt-field: #0b0d0f;
+  --gt-overlay: rgba(11, 13, 15, 0.76);
+
+  /* Bordes */
+  --gt-border: rgba(255, 255, 255, 0.08);
+  --gt-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Tipografía */
+  --gt-text: #f4f4f5;
+  --gt-text-secondary: #c5cbd4;
+  --gt-text-muted: #8e95a2;
+
+  /* Marca — Lima Volt */
+  --gt-accent: #d4ff00;
+  --gt-accent-hover: #c5ee00;
+  --gt-accent-fg: #0b0d0f;
+  --gt-accent-text: #d4ff00;
+  --gt-accent-soft: #26311a;
+
+  /* Estados semánticos (ALLOWED / WARNED / DENIED / Info) */
+  --gt-success-bg: #132a1f;
+  --gt-success-text: #34d399;
+  --gt-warning-bg: #35250b;
+  --gt-warning-text: #f59e0b;
+  --gt-danger-bg: #331418;
+  --gt-danger-text: #ff6b6b;
+  --gt-info-bg: #13233a;
+  --gt-info-text: #60a5fa;
+}
+
+[data-theme='light'],
+.light {
+  color-scheme: light;
+
+  /* Superficies cálidas piedra-salvia de los frames `· Claro` en Figma */
+  --gt-bg: #f4f5f2;
+  --gt-bg-deep: #fafbf8;
+  --gt-surface: #ffffff;
+  --gt-surface-alt: #f6f7f4;
+  --gt-surface-muted: #eef1eb;
+  --gt-surface-inset: #eaece6;
+  --gt-field: #ffffff;
+  --gt-overlay: rgba(22, 28, 32, 0.48);
+
+  /* Bordes */
+  --gt-border: rgba(22, 28, 32, 0.09);
+  --gt-border-strong: rgba(22, 28, 32, 0.18);
+
+  /* Tipografía */
+  --gt-text: #161c20;
+  --gt-text-secondary: #495460;
+  --gt-text-muted: #626d78;
+
+  /* Marca — Lima Volt en CTAs + Oliva de alto contraste en textos/chips claros */
+  --gt-accent: #d4ff00;
+  --gt-accent-hover: #c6f000;
+  --gt-accent-fg: #0b0d0f;
+  --gt-accent-text: #3f5500;
+  --gt-accent-soft: #eaf0d1;
+
+  /* Estados semánticos */
+  --gt-success-bg: #dcfce7;
+  --gt-success-text: #15803d;
+  --gt-warning-bg: #fef3c7;
+  --gt-warning-text: #b45309;
+  --gt-danger-bg: #fee2e2;
+  --gt-danger-text: #c63b3b;
+  --gt-info-bg: #dbeafe;
+  --gt-info-text: #1d4ed8;
+}
+
+@theme inline {
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-bg: var(--gt-bg);
+  --color-bg-deep: var(--gt-bg-deep);
+  --color-surface: var(--gt-surface);
+  --color-surface-alt: var(--gt-surface-alt);
+  --color-surface-muted: var(--gt-surface-muted);
+  --color-surface-inset: var(--gt-surface-inset);
+  --color-field: var(--gt-field);
+  --color-overlay: var(--gt-overlay);
+
+  --color-border: var(--gt-border);
+  --color-border-strong: var(--gt-border-strong);
+
+  --color-text: var(--gt-text);
+  --color-text-secondary: var(--gt-text-secondary);
+  --color-text-muted: var(--gt-text-muted);
+
+  --color-accent: var(--gt-accent);
+  --color-accent-hover: var(--gt-accent-hover);
+  --color-accent-fg: var(--gt-accent-fg);
+  --color-accent-text: var(--gt-accent-text);
+  --color-accent-soft: var(--gt-accent-soft);
+
+  --color-success-bg: var(--gt-success-bg);
+  --color-success-text: var(--gt-success-text);
+  --color-warning-bg: var(--gt-warning-bg);
+  --color-warning-text: var(--gt-warning-text);
+  --color-danger-bg: var(--gt-danger-bg);
+  --color-danger-text: var(--gt-danger-text);
+  --color-info-bg: var(--gt-info-bg);
+  --color-info-text: var(--gt-info-text);
+}
+
+@layer base {
+  * {
+    border-color: var(--gt-border);
+  }
+
+  body {
+    background-color: var(--gt-bg);
+    color: var(--gt-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Animación exacta del nodo Figma `18:3` (Mancuerna · Giro: 0→1800deg en 6s lineal continuo) */
+@keyframes gt-dumbbell-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(360deg);
+  }
+  40% {
+    transform: rotate(720deg);
+  }
+  60% {
+    transform: rotate(1080deg);
+  }
+  80% {
+    transform: rotate(1440deg);
+  }
+  100% {
+    transform: rotate(1800deg);
+  }
+}
+
+.gt-dumbbell-spin {
+  transform-origin: 50% 50%;
+  animation: gt-dumbbell-spin 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-dumbbell-spin {
+    animation: none;
+  }
+}

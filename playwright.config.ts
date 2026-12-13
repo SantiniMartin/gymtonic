@@ -9,6 +9,9 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   workers: isCI ? 1 : undefined,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // `next dev` compila cada ruta la primera vez que se visita; con varios workers en paralelo
+  // la navegación tras el login puede superar los 5 s por defecto.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry',

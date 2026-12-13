@@ -3,7 +3,6 @@ import {
   ExerciseDbClient,
   ExerciseDbError,
   parseExternalExercise,
-  parseTaxonomyList,
 } from '../../../../src/modules/exercises/exercisedb.client.js';
 
 describe('parseExternalExercise', () => {
@@ -58,22 +57,6 @@ describe('parseExternalExercise', () => {
   });
 });
 
-describe('parseTaxonomyList', () => {
-  it('soporta listas de objetos `{ name }` envueltas en `{ data }` y las ordena sin duplicados', () => {
-    const result = parseTaxonomyList({
-      success: true,
-      data: [{ name: 'Chest' }, { name: 'back' }, { name: 'chest' }],
-    });
-
-    expect(result).toEqual(['back', 'chest']);
-  });
-
-  it('soporta arreglos directos de strings y rechaza formatos inválidos', () => {
-    expect(parseTaxonomyList(['Waist', 'Cardio'])).toEqual(['cardio', 'waist']);
-    expect(() => parseTaxonomyList({ data: [123] })).toThrow(ExerciseDbError);
-  });
-});
-
 describe('ExerciseDbClient', () => {
   const fetchMock = vi.fn<typeof fetch>();
   const client = new ExerciseDbClient('https://exercisedb.example/api/v1', 5000);
@@ -87,63 +70,37 @@ describe('ExerciseDbClient', () => {
     vi.unstubAllGlobals();
   });
 
-  it('usa /exercises cuando solo hay paginación o search', async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          success: true,
-          metadata: { totalExercises: 42 },
-          data: [
-            {
-              exerciseId: 'EIeI8Vf',
-              name: 'barbell bench press',
-              targetMuscles: ['pectorals'],
-              bodyParts: ['chest'],
-              equipments: ['barbell'],
-            },
-          ],
-        }),
-        { status: 200 },
-      ),
+  const page = (meta: object) =>
+    new Response(
+      JSON.stringify({
+        success: true,
+        meta,
+        data: [{ exerciseId: 'EIeI8Vf', name: 'barbell bench press' }],
+      }),
+      { status: 200 },
     );
 
-    const res = await client.searchExercises({ search: 'bench', offset: 20, limit: 10 });
+  it('listExercises pide 25 por cursor y devuelve el total y el siguiente cursor', async () => {
+    fetchMock.mockResolvedValueOnce(page({ total: 1500, hasNextPage: true, nextCursor: 'abc' }));
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    const res = await client.listExercises('EIeI8Vf');
+
     const calledUrl = new URL(String(fetchMock.mock.calls[0]![0]));
     expect(calledUrl.pathname).toBe('/api/v1/exercises');
-    expect(calledUrl.searchParams.get('search')).toBe('bench');
-    expect(calledUrl.searchParams.get('offset')).toBe('20');
-    expect(calledUrl.searchParams.get('limit')).toBe('10');
-    expect(res.total).toBe(42);
+    expect(calledUrl.searchParams.get('limit')).toBe('25');
+    expect(calledUrl.searchParams.get('after')).toBe('EIeI8Vf');
+    expect(res).toMatchObject({ total: 1500, nextCursor: 'abc' });
     expect(res.items[0]?.externalId).toBe('EIeI8Vf');
   });
 
-  it('usa /exercises/filter cuando se filtra por bodyPart, equipment o target', async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          success: true,
-          metadata: { totalExercises: 1 },
-          data: [{ exerciseId: 'EIeI8Vf', name: 'barbell bench press' }],
-        }),
-        { status: 200 },
-      ),
-    );
+  it('en la última página no hay cursor, y sin `after` no lo envía', async () => {
+    fetchMock.mockResolvedValueOnce(page({ total: 1, hasNextPage: false, nextCursor: 'abc' }));
 
-    await client.searchExercises({
-      bodyPart: 'chest',
-      equipment: 'barbell',
-      target: 'pectorals',
-      offset: 0,
-      limit: 20,
-    });
+    const res = await client.listExercises();
 
     const calledUrl = new URL(String(fetchMock.mock.calls[0]![0]));
-    expect(calledUrl.pathname).toBe('/api/v1/exercises/filter');
-    expect(calledUrl.searchParams.get('bodyParts')).toBe('chest');
-    expect(calledUrl.searchParams.get('equipment')).toBe('barbell');
-    expect(calledUrl.searchParams.get('muscles')).toBe('pectorals');
+    expect(calledUrl.searchParams.has('after')).toBe(false);
+    expect(res.nextCursor).toBeNull();
   });
 
   it('getExerciseById devuelve null en 404 y lanza ExerciseDbError en 503 o fallo de red', async () => {
@@ -155,27 +112,5 @@ describe('ExerciseDbClient', () => {
 
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(client.getExerciseById('EIeI8Vf')).rejects.toBeInstanceOf(ExerciseDbError);
-  });
-
-  it('getFilters consulta bodyparts, equipments y muscles en paralelo', async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [{ name: 'chest' }] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [{ name: 'barbell' }] }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ data: [{ name: 'pectorals' }] }), { status: 200 }),
-      );
-
-    const filters = await client.getFilters();
-
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(filters).toEqual({
-      bodyParts: ['chest'],
-      equipments: ['barbell'],
-      targetMuscles: ['pectorals'],
-    });
   });
 });

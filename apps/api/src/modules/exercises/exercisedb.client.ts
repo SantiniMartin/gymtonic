@@ -14,24 +14,11 @@ export interface ExternalExercise {
   instructions: string[];
 }
 
-export interface SearchExternalExercisesParams {
-  search?: string;
-  bodyPart?: string;
-  equipment?: string;
-  target?: string;
-  offset: number;
-  limit: number;
-}
-
-export interface ExternalExerciseListResult {
+/** Una página del catálogo completo; `nextCursor` es `null` en la última. */
+export interface ExternalExercisePage {
   items: ExternalExercise[];
   total: number;
-}
-
-export interface ExternalExerciseFilters {
-  bodyParts: string[];
-  equipments: string[];
-  targetMuscles: string[];
+  nextCursor: string | null;
 }
 
 /** Error de red, timeout, status no exitoso o formato inesperado de ExerciseDB. */
@@ -90,38 +77,6 @@ export function parseExternalExercise(raw: unknown): ExternalExercise {
   };
 }
 
-/**
- * Extrae una lista ordenada y sin duplicados desde endpoints de taxonomía de ExerciseDB
- * (soporta tanto `["chest", ...]` como `[{ name: "chest" }, ...]`, envueltos o no en `{ data }`).
- */
-export function parseTaxonomyList(payload: unknown): string[] {
-  const unwrapped =
-    typeof payload === 'object' && payload !== null && 'data' in payload
-      ? (payload as { data: unknown }).data
-      : payload;
-
-  if (!Array.isArray(unwrapped)) {
-    throw new ExerciseDbError('Respuesta inválida de ExerciseDB: se esperaba una lista');
-  }
-
-  const values = new Set<string>();
-  for (const entry of unwrapped) {
-    if (isNonEmptyString(entry)) {
-      values.add(entry.trim().toLowerCase());
-    } else if (
-      typeof entry === 'object' &&
-      entry !== null &&
-      isNonEmptyString((entry as { name?: unknown }).name)
-    ) {
-      values.add((entry as { name: string }).name.trim().toLowerCase());
-    } else {
-      throw new ExerciseDbError('Respuesta inválida de ExerciseDB: ítem de filtro inválido');
-    }
-  }
-
-  return [...values].sort((a, b) => a.localeCompare(b));
-}
-
 export class ExerciseDbClient {
   private readonly baseUrl: string;
 
@@ -132,47 +87,36 @@ export class ExerciseDbClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
   }
 
-  async searchExercises(
-    params: SearchExternalExercisesParams,
-  ): Promise<ExternalExerciseListResult> {
-    const hasCategoryFilter = Boolean(params.bodyPart || params.equipment || params.target);
-    const path = hasCategoryFilter ? '/exercises/filter' : '/exercises';
-    const url = new URL(`${this.baseUrl}${path}`);
-
-    url.searchParams.set('offset', String(params.offset));
-    url.searchParams.set('limit', String(params.limit));
-    if (params.search) url.searchParams.set('search', params.search);
-    if (params.bodyPart) url.searchParams.set('bodyParts', params.bodyPart);
-    if (params.equipment) url.searchParams.set('equipment', params.equipment);
-    if (params.target) url.searchParams.set('muscles', params.target);
+  /**
+   * Recorre el catálogo completo. `oss.exercisedb.dev` pagina por cursor (`after`), no por
+   * offset, y devuelve como mucho 25 ejercicios por pedido.
+   */
+  async listExercises(after?: string | null): Promise<ExternalExercisePage> {
+    const url = new URL(`${this.baseUrl}/exercises`);
+    url.searchParams.set('limit', String(EXERCISES_CONFIG.SYNC_PAGE_SIZE));
+    if (after) url.searchParams.set('after', after);
 
     const payload = await this.getJson(url.toString());
     if (!payload.found) {
-      return { items: [], total: 0 };
+      throw new ExerciseDbError('El listado de ExerciseDB no está disponible', 404);
     }
 
-    const body = payload.data;
-    const rawItems =
-      typeof body === 'object' && body !== null && 'data' in body
-        ? (body as { data: unknown }).data
-        : body;
-
-    if (!Array.isArray(rawItems)) {
+    const body = payload.data as {
+      data?: unknown;
+      meta?: { total?: unknown; hasNextPage?: unknown; nextCursor?: unknown };
+    } | null;
+    if (!Array.isArray(body?.data)) {
       throw new ExerciseDbError('Respuesta inválida de ExerciseDB: data no es un arreglo');
     }
 
-    const items = rawItems.map(parseExternalExercise);
-    const metadata =
-      typeof body === 'object' && body !== null && 'metadata' in body
-        ? (body as { metadata?: { totalExercises?: unknown } }).metadata
-        : undefined;
+    const items = body.data.map(parseExternalExercise);
+    const { total, hasNextPage, nextCursor } = body.meta ?? {};
 
-    const total =
-      typeof metadata?.totalExercises === 'number' && metadata.totalExercises >= 0
-        ? metadata.totalExercises
-        : params.offset + items.length;
-
-    return { items, total };
+    return {
+      items,
+      total: typeof total === 'number' ? total : items.length,
+      nextCursor: hasNextPage === true && isNonEmptyString(nextCursor) ? nextCursor : null,
+    };
   }
 
   async getExerciseById(externalId: string): Promise<ExternalExercise | null> {
@@ -188,24 +132,6 @@ export class ExerciseDbClient {
 
     if (rawExercise === null || rawExercise === undefined) return null;
     return parseExternalExercise(rawExercise);
-  }
-
-  async getFilters(): Promise<ExternalExerciseFilters> {
-    const [bodyPartsRes, equipmentsRes, musclesRes] = await Promise.all([
-      this.getJson(`${this.baseUrl}/bodyparts`),
-      this.getJson(`${this.baseUrl}/equipments`),
-      this.getJson(`${this.baseUrl}/muscles`),
-    ]);
-
-    if (!bodyPartsRes.found || !equipmentsRes.found || !musclesRes.found) {
-      throw new ExerciseDbError('Endpoints de filtros no disponibles en ExerciseDB', 404);
-    }
-
-    return {
-      bodyParts: parseTaxonomyList(bodyPartsRes.data),
-      equipments: parseTaxonomyList(equipmentsRes.data),
-      targetMuscles: parseTaxonomyList(musclesRes.data),
-    };
   }
 
   private async getJson(url: string): Promise<{ found: true; data: unknown } | { found: false }> {

@@ -1,6 +1,6 @@
 import { UserStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import type { RoutineDayInput } from './routines.dto.js';
+import type { RoutineDayInput, RoutineExerciseInput } from './routines.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -80,23 +80,83 @@ export interface UpdateRoutineData {
   days?: RoutineDayInput[];
 }
 
+function mapExercise(ex: RoutineExerciseInput) {
+  return {
+    exerciseExternalId: ex.exerciseExternalId,
+    order: ex.order,
+    sets: ex.sets,
+    reps: ex.reps,
+    restSec: ex.restSec,
+    weightKg: ex.weightKg,
+    notes: ex.notes,
+  };
+}
+
 function mapDaysCreate(days: RoutineDayInput[]) {
   return days.map((day) => ({
     order: day.order,
     dayOfWeek: day.dayOfWeek,
     title: day.title,
-    exercises: {
-      create: day.exercises.map((ex) => ({
-        exerciseExternalId: ex.exerciseExternalId,
-        order: ex.order,
-        sets: ex.sets,
-        reps: ex.reps,
-        restSec: ex.restSec,
-        weightKg: ex.weightKg,
-        notes: ex.notes,
-      })),
-    },
+    exercises: { create: day.exercises.map(mapExercise) },
   }));
+}
+
+/**
+ * Deja los días de la rutina como los pide `days` sin recrear lo que ya existe: los checks del
+ * alumno cuelgan de cada día y ejercicio y se borran en cascada con ellos. Se conserva lo que
+ * llega con su `id` (y, en un ejercicio, sigue siendo el mismo del catálogo); el resto se borra
+ * o se crea.
+ */
+export async function syncRoutineDays(
+  tx: Prisma.TransactionClient,
+  routineId: string,
+  days: RoutineDayInput[],
+): Promise<void> {
+  const current = await tx.routineDay.findMany({
+    where: { routineId },
+    select: { id: true, exercises: { select: { id: true, exerciseExternalId: true } } },
+  });
+  const byId = new Map(current.map((day) => [day.id, day]));
+  const keptDayIds = days.flatMap((day) => (day.id && byId.has(day.id) ? [day.id] : []));
+
+  await tx.routineDay.deleteMany({ where: { routineId, id: { notIn: keptDayIds } } });
+  // El orden es único por rutina: se corre a valores temporales para poder intercambiarlo.
+  for (const [index, id] of keptDayIds.entries()) {
+    await tx.routineDay.update({ where: { id }, data: { order: -(index + 1) } });
+  }
+
+  for (const day of days) {
+    const existing = day.id ? byId.get(day.id) : undefined;
+    const data = { order: day.order, dayOfWeek: day.dayOfWeek, title: day.title };
+
+    if (!existing) {
+      await tx.routineDay.create({
+        data: { ...data, routineId, exercises: { create: day.exercises.map(mapExercise) } },
+      });
+      continue;
+    }
+
+    const rows = new Map(existing.exercises.map((ex) => [ex.id, ex.exerciseExternalId]));
+    const isKept = (ex: RoutineExerciseInput) =>
+      Boolean(ex.id) && rows.get(ex.id!) === ex.exerciseExternalId;
+
+    await tx.routineExercise.deleteMany({
+      where: {
+        routineDayId: existing.id,
+        id: { notIn: day.exercises.filter(isKept).map((ex) => ex.id!) },
+      },
+    });
+    for (const ex of day.exercises) {
+      if (isKept(ex)) {
+        await tx.routineExercise.update({ where: { id: ex.id! }, data: mapExercise(ex) });
+      } else {
+        await tx.routineExercise.create({
+          data: { ...mapExercise(ex), routineDayId: existing.id },
+        });
+      }
+    }
+    await tx.routineDay.update({ where: { id: existing.id }, data });
+  }
 }
 
 export class RoutineRepository {
@@ -310,15 +370,8 @@ export class RoutineRepository {
 
     const days = data.days;
     return prisma.$transaction(async (tx) => {
-      await tx.routineDay.deleteMany({ where: { routineId: id } });
-      return tx.routine.update({
-        where: { id },
-        data: {
-          ...scalarData,
-          days: { create: mapDaysCreate(days) },
-        },
-        include: routineInclude,
-      });
+      await syncRoutineDays(tx, id, days);
+      return tx.routine.update({ where: { id }, data: scalarData, include: routineInclude });
     });
   }
 

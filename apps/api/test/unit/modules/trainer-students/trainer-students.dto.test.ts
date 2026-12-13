@@ -4,6 +4,7 @@ import {
   StudentDetailDto,
   StudentIdParamsDto,
   StudentListItemDto,
+  adherenceOf,
 } from '../../../../src/modules/trainer-students/trainer-students.dto.js';
 import type {
   StudentDetailEntity,
@@ -279,5 +280,41 @@ describe('StudentDetailDto', () => {
     expect(dto).not.toHaveProperty('qrSecret');
     expect(dto).not.toHaveProperty('invoices');
     expect(dto).not.toHaveProperty('passwordHash');
+  });
+});
+
+describe('adherenceOf', () => {
+  const zone = 'America/Argentina/Buenos_Aires';
+  const now = new Date('2026-12-12T15:00:00.000Z');
+  const check = (iso: string, routineDayId: string, routineExerciseId: string | null = null) => ({
+    completedAt: new Date(iso),
+    routineDayId,
+    routineExerciseId,
+  });
+
+  it('cuenta las sesiones del mes por día local y resume la última vez de cada día', () => {
+    const result = adherenceOf(
+      [
+        check('2026-12-10T21:00:00Z', 'd1', 'e1'),
+        check('2026-12-10T21:05:00Z', 'd1', 'e2'),
+        // 23:30 del 10/12 en Argentina, aunque en UTC ya sea 11/12: misma sesión.
+        check('2026-12-11T02:30:00Z', 'd1', 'e3'),
+        check('2026-12-01T20:00:00Z', 'd1', 'e9'),
+        check('2026-10-01T20:00:00Z', 'd2'),
+      ],
+      zone,
+      now,
+    );
+
+    expect(result.sessions30d).toBe(2);
+    expect(result.lastCheckAt).toBe('2026-12-11T02:30:00.000Z');
+    expect(result.days).toEqual([
+      { dayId: 'd1', lastDate: '2026-12-10', completedExercises: 3, wholeDay: false },
+      { dayId: 'd2', lastDate: '2026-10-01', completedExercises: 0, wholeDay: true },
+    ]);
+  });
+
+  it('sin checks no hay sesiones', () => {
+    expect(adherenceOf([], zone, now)).toEqual({ sessions30d: 0, lastCheckAt: null, days: [] });
   });
 });

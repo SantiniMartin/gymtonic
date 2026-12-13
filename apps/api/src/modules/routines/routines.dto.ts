@@ -171,6 +171,8 @@ export class HistoryQueryDto {
 // ── Entrada (entrenador) ──
 
 export interface RoutineExerciseInput {
+  /** Id de la fila que ya existe: al editar, conserva los checks del alumno. */
+  id?: string;
   exerciseExternalId: string;
   order: number;
   sets: number;
@@ -181,6 +183,7 @@ export interface RoutineExerciseInput {
 }
 
 export interface RoutineDayInput {
+  id?: string;
   order: number;
   dayOfWeek: number | null;
   title: string;
@@ -206,6 +209,15 @@ function parseOptionalNullableText(
     return undefined;
   }
   return trimmed;
+}
+
+function parseOptionalId(value: unknown, field: string, errors: string[]): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isUuid(value)) {
+    errors.push(`${field}: debe ser un UUID válido`);
+    return undefined;
+  }
+  return value;
 }
 
 function parseRoutineExercises(
@@ -283,7 +295,10 @@ function parseRoutineExercises(
       errors,
     );
 
+    const id = parseOptionalId(item?.id, `${prefix}.id`, errors);
+
     parsed.push({
+      ...(id && { id }),
       exerciseExternalId,
       order,
       sets: Number.isInteger(sets) ? (sets as number) : 0,
@@ -340,7 +355,9 @@ function parseRoutineDays(rawDays: unknown, errors: string[]): RoutineDayInput[]
 
     const exercises = parseRoutineExercises(item?.exercises, dayIndex, errors);
 
-    parsed.push({ order, dayOfWeek, title, exercises });
+    const id = parseOptionalId(item?.id, `${prefix}.id`, errors);
+
+    parsed.push({ ...(id && { id }), order, dayOfWeek, title, exercises });
   });
 
   return parsed;

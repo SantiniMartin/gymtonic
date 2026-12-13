@@ -10,14 +10,7 @@ import {
 } from './exercises.dto.js';
 import { exerciseRepository, type ExerciseRepository } from './exercises.repository.js';
 
-interface FiltersCacheEntry {
-  data: ExerciseFiltersResponseDto;
-  fetchedAt: number;
-}
-
 export class ExerciseService {
-  private filtersCache: FiltersCacheEntry | null = null;
-
   constructor(
     private readonly repo: ExerciseRepository = exerciseRepository,
     private readonly client: ExerciseDbClient = exerciseDbClient,
@@ -27,53 +20,26 @@ export class ExerciseService {
     return Date.now() - fetchedAt.getTime() < ttlMs;
   }
 
-  /** Limpia la caché en memoria de filtros (útil en tests). */
-  clearFiltersCache(): void {
-    this.filtersCache = null;
-  }
-
   /**
-   * Busca ejercicios en ExerciseDB, los guarda/actualiza en `ExerciseCache` y pagina.
-   * Si ExerciseDB falla o no responde, responde buscando directamente en `ExerciseCache`.
+   * Busca en `ExerciseCache`, que tiene el catálogo importado de ExerciseDB (ver
+   * `exercises.sync`). No depende del servicio externo al momento de la consulta.
    */
   async list(query: ListExercisesQueryDto): Promise<PaginatedResponseDto<ExerciseResponseDto>> {
-    try {
-      const remote = await this.client.searchExercises({
-        search: query.search,
-        bodyPart: query.bodyPart,
-        equipment: query.equipment,
-        target: query.target,
-        offset: query.pagination.skip,
-        limit: query.pagination.pageSize,
-      });
+    const { items, total } = await this.repo.searchCached({
+      search: query.search,
+      bodyPart: query.bodyPart,
+      equipment: query.equipment,
+      target: query.target,
+      skip: query.pagination.skip,
+      take: query.pagination.pageSize,
+    });
 
-      const saved = await this.repo.upsertMany(remote.items);
-
-      return {
-        items: saved.map(ExerciseResponseDto.fromEntity),
-        total: remote.total,
-        page: query.pagination.page,
-        pageSize: query.pagination.pageSize,
-      };
-    } catch (err) {
-      logger.warn({ err }, 'ExerciseDB falló al listar ejercicios; respondiendo desde caché');
-
-      const cached = await this.repo.searchCached({
-        search: query.search,
-        bodyPart: query.bodyPart,
-        equipment: query.equipment,
-        target: query.target,
-        skip: query.pagination.skip,
-        take: query.pagination.pageSize,
-      });
-
-      return {
-        items: cached.items.map(ExerciseResponseDto.fromEntity),
-        total: cached.total,
-        page: query.pagination.page,
-        pageSize: query.pagination.pageSize,
-      };
-    }
+    return {
+      items: items.map(ExerciseResponseDto.fromEntity),
+      total,
+      page: query.pagination.page,
+      pageSize: query.pagination.pageSize,
+    };
   }
 
   /**
@@ -115,41 +81,10 @@ export class ExerciseService {
     }
   }
 
-  /**
-   * Devuelve las listas de `bodyParts`, `equipments` y `targetMuscles` para filtros.
-   * Cachea en memoria con TTL y, si ExerciseDB cae, arma las listas desde `ExerciseCache`.
-   */
+  /** Listas de `bodyParts`, `equipments` y `targetMuscles` presentes en el catálogo. */
   async getFilters(): Promise<ExerciseFiltersResponseDto> {
-    if (
-      this.filtersCache &&
-      Date.now() - this.filtersCache.fetchedAt < EXERCISES_CONFIG.FILTERS_TTL_MS
-    ) {
-      return this.filtersCache.data;
-    }
-
-    try {
-      const remote = await this.client.getFilters();
-      const dto = new ExerciseFiltersResponseDto(
-        remote.bodyParts,
-        remote.equipments,
-        remote.targetMuscles,
-      );
-      this.filtersCache = { data: dto, fetchedAt: Date.now() };
-      return dto;
-    } catch (err) {
-      logger.warn({ err }, 'ExerciseDB falló al consultar filtros; usando fallback de caché');
-
-      if (this.filtersCache) {
-        return this.filtersCache.data;
-      }
-
-      const fallback = await this.repo.getDistinctFiltersFromCache();
-      return new ExerciseFiltersResponseDto(
-        fallback.bodyParts,
-        fallback.equipments,
-        fallback.targetMuscles,
-      );
-    }
+    const { bodyParts, equipments, targetMuscles } = await this.repo.getDistinctFiltersFromCache();
+    return new ExerciseFiltersResponseDto(bodyParts, equipments, targetMuscles);
   }
 }
 

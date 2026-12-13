@@ -1,6 +1,13 @@
 import type { ExerciseCache, Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
-import type { ExternalExercise, ExternalExerciseFilters } from './exercisedb.client.js';
+import type { ExternalExercise } from './exercisedb.client.js';
+
+/** Valores de filtro presentes en el catálogo. */
+export interface ExerciseFilters {
+  bodyParts: string[];
+  equipments: string[];
+  targetMuscles: string[];
+}
 
 export interface SearchCachedExercisesParams {
   search?: string;
@@ -27,6 +34,10 @@ function toCachePayload(exercise: ExternalExercise, fetchedAt: Date) {
 export class ExerciseRepository {
   findByExternalId(externalId: string): Promise<ExerciseCache | null> {
     return prisma.exerciseCache.findUnique({ where: { externalId } });
+  }
+
+  count(): Promise<number> {
+    return prisma.exerciseCache.count();
   }
 
   upsert(exercise: ExternalExercise, fetchedAt = new Date()): Promise<ExerciseCache> {
@@ -77,7 +88,7 @@ export class ExerciseRepository {
     const [items, total] = await prisma.$transaction([
       prisma.exerciseCache.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: [{ name: 'asc' }, { externalId: 'asc' }],
         skip: params.skip,
         take: params.take,
       }),
@@ -87,7 +98,7 @@ export class ExerciseRepository {
     return { items, total };
   }
 
-  async getDistinctFiltersFromCache(): Promise<ExternalExerciseFilters> {
+  async getDistinctFiltersFromCache(): Promise<ExerciseFilters> {
     const rows = await prisma.exerciseCache.findMany({
       select: {
         bodyParts: true,

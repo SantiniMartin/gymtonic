@@ -32,6 +32,11 @@ function startOfToday(): Date {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 }
 
+/** Alcanza para la adherencia del mes y el último cumplimiento de cada día de la rutina. */
+function checksSince(): Date {
+  return new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+}
+
 /** Cuotas sin pagar con el vencimiento ya pasado. */
 function overdueInvoicesCount() {
   return {
@@ -81,6 +86,10 @@ export class TrainerStudentRepository {
             select: { id: true, name: true },
           },
           accessLogs: lastAccessSelect,
+          schedules: {
+            orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+            select: { dayOfWeek: true, startTime: true, endTime: true },
+          },
           _count: overdueInvoicesCount(),
         },
       }),
@@ -120,6 +129,10 @@ export class TrainerStudentRepository {
             endDate: true,
             active: true,
           },
+        },
+        routineChecks: {
+          where: { completedAt: { gte: checksSince() } },
+          select: { completedAt: true, routineDayId: true, routineExerciseId: true },
         },
         accessLogs: lastAccessSelect,
         _count: overdueInvoicesCount(),

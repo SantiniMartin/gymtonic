@@ -1,10 +1,14 @@
 import { BUSINESS_RULES } from '../../config/business-rules.js';
 import { bodyMassIndex } from '../../lib/body-metrics.js';
+import { addDaysToDateKey, localDateKey } from '../../lib/gym-time.js';
 import { HttpError } from '../../lib/http-error.js';
 import { PaginationDto } from '../../lib/pagination.js';
 import { isUuid } from '../../lib/validators.js';
 
 const MAX_SEARCH_LENGTH = 100;
+
+/** Ventana de la adherencia que ve el entrenador. */
+export const ADHERENCE_DAYS = 30;
 
 // ── Entrada ──
 
@@ -57,7 +61,16 @@ export interface StudentListEntity {
   user: StudentUserFields;
   routines: { id: string; name: string }[];
   accessLogs: { scannedAt: Date }[];
+  /** Horarios en que el alumno declaró que entrena. */
+  schedules?: { dayOfWeek: number; startTime: string; endTime: string }[];
   _count: { invoices: number };
+}
+
+/** Un ejercicio (o el día entero, si `routineExerciseId` es null) marcado como hecho. */
+export interface StudentCheckEntity {
+  completedAt: Date;
+  routineDayId: string;
+  routineExerciseId: string | null;
 }
 
 /** Un alumno con todo su detalle. */
@@ -83,6 +96,7 @@ export interface StudentDetailEntity {
     endDate: Date | null;
     active: boolean;
   }[];
+  routineChecks?: StudentCheckEntity[];
   accessLogs: { scannedAt: Date }[];
   _count: { invoices: number };
 }
@@ -125,6 +139,7 @@ export class StudentListItemDto {
     public readonly activeRoutine: ActiveRoutineDto | null,
     public readonly feeStatus: FeeStatus,
     public readonly overdueInvoices: number,
+    public readonly schedules: { dayOfWeek: number; startTime: string; endTime: string }[],
   ) {}
 
   static fromEntity(e: StudentListEntity): StudentListItemDto {
@@ -140,8 +155,66 @@ export class StudentListItemDto {
       routine ? new ActiveRoutineDto(routine.id, routine.name) : null,
       feeStatusOf(e._count.invoices),
       e._count.invoices,
+      (e.schedules ?? []).map(({ dayOfWeek, startTime, endTime }) => ({
+        dayOfWeek,
+        startTime,
+        endTime,
+      })),
     );
   }
+}
+
+export interface DayComplianceDto {
+  dayId: string;
+  /** YYYY-MM-DD (zona del gimnasio) de la última vez que marcó algo de ese día. */
+  lastDate: string;
+  completedExercises: number;
+  /** Marcó el día entero de una sola vez. */
+  wholeDay: boolean;
+}
+
+export interface AdherenceDto {
+  /** Días distintos con al menos un check en los últimos `ADHERENCE_DAYS` días. */
+  sessions30d: number;
+  lastCheckAt: string | null;
+  days: DayComplianceDto[];
+}
+
+export function adherenceOf(
+  checks: StudentCheckEntity[],
+  timeZone: string,
+  now: Date = new Date(),
+): AdherenceDto {
+  const since = addDaysToDateKey(localDateKey(now, timeZone), -(ADHERENCE_DAYS - 1));
+  const sessions = new Set<string>();
+  const byDay = new Map<string, { date: string; exercises: Set<string>; wholeDay: boolean }>();
+  let last: Date | null = null;
+
+  for (const check of checks) {
+    const date = localDateKey(check.completedAt, timeZone);
+    if (date >= since) sessions.add(date);
+    if (!last || check.completedAt > last) last = check.completedAt;
+
+    let day = byDay.get(check.routineDayId);
+    if (!day || date > day.date) {
+      day = { date, exercises: new Set(), wholeDay: false };
+      byDay.set(check.routineDayId, day);
+    }
+    if (date < day.date) continue;
+    if (check.routineExerciseId) day.exercises.add(check.routineExerciseId);
+    else day.wholeDay = true;
+  }
+
+  return {
+    sessions30d: sessions.size,
+    lastCheckAt: last?.toISOString() ?? null,
+    days: [...byDay].map(([dayId, d]) => ({
+      dayId,
+      lastDate: d.date,
+      completedExercises: d.exercises.size,
+      wholeDay: d.wholeDay,
+    })),
+  };
 }
 
 export class StudentScheduleDto {
@@ -222,9 +295,10 @@ export class StudentDetailDto {
     public readonly schedules: StudentScheduleDto[],
     public readonly progress: StudentProgressDto[],
     public readonly routines: StudentRoutineDto[],
+    public readonly adherence: AdherenceDto,
   ) {}
 
-  static fromEntity(e: StudentDetailEntity): StudentDetailDto {
+  static fromEntity(e: StudentDetailEntity, timeZone = 'UTC'): StudentDetailDto {
     const routines = e.routines.map(StudentRoutineDto.fromEntity);
 
     return new StudentDetailDto(
@@ -243,6 +317,7 @@ export class StudentDetailDto {
       e.schedules.map(StudentScheduleDto.fromEntity),
       e.progress.map(StudentProgressDto.fromEntity),
       routines,
+      adherenceOf(e.routineChecks ?? [], timeZone),
     );
   }
 }

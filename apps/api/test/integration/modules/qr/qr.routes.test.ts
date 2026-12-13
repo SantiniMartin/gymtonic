@@ -109,15 +109,17 @@ describe('POST /api/admin/members/:id/qr/rotate', () => {
 
   it('rota el secreto con un valor nuevo y responde 204', async () => {
     vi.mocked(qrRepository.findSecret).mockResolvedValue({ qrSecret: QR_SECRET });
-    vi.mocked(qrRepository.rotateSecret).mockResolvedValue({ qrSecret: 'nuevo' });
+    vi.mocked(qrRepository.rotateSecret).mockResolvedValue(undefined);
 
     const res = await request(app).post(url).set('Authorization', bearer('ADMIN', ADMIN_ID));
 
     expect(res.status).toBe(204);
     expect(qrRepository.rotateSecret).toHaveBeenCalledTimes(1);
 
-    const [memberId, newSecret] = vi.mocked(qrRepository.rotateSecret).mock.calls[0]!;
+    const [memberId, newSecret, actorId] = vi.mocked(qrRepository.rotateSecret).mock.calls[0]!;
     expect(memberId).toBe(MEMBER_ID);
+    // El admin queda como autor en la auditoría.
+    expect(actorId).toBe(ADMIN_ID);
     expect(newSecret).toMatch(/^[0-9a-f]{64}$/);
     expect(newSecret).not.toBe(QR_SECRET);
   });

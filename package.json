@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm -r test",
     "test:e2e": "playwright test",
+    "deploy:azure": "node scripts/deploy-azure.mjs",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @gymtonic/api prisma:migrate",
