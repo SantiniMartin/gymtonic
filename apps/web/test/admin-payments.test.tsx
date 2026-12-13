@@ -10,6 +10,9 @@ vi.mock('@/lib/api', () => ({
   ApiError: class extends Error {},
 }));
 
+let search = '';
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(search) }));
+
 const mockApi = vi.mocked(api);
 
 const invoice = (id: string, period: string, amount: number) => ({
@@ -56,6 +59,7 @@ const posted = (path: string) =>
   )?.[1] as ApiOptions | undefined;
 
 beforeEach(() => {
+  search = '';
   mockApi.mockReset();
   mockApi.mockImplementation((path: string, options?: ApiOptions) => {
     if (path === '/admin/billing/jobs/run') {
@@ -105,6 +109,15 @@ describe('helpers de mesa de entrada', () => {
 });
 
 describe('AdminPaymentsPage', () => {
+  it('abre la cuenta del socio que llega desde recepción', async () => {
+    search = 'memberId=m1';
+    render(<AdminPaymentsPage />);
+
+    expect(
+      await panel().findByRole('heading', { name: 'Cuenta corriente · Martín López' }),
+    ).toBeTruthy();
+  });
+
   it('cobra la deuda más antigua y avisa que desbloquea el acceso', async () => {
     render(<AdminPaymentsPage />);
     await openAccount();

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AccountPanel } from '@/components/admin/AccountPanel';
 import { PriceModal } from '@/components/admin/PriceModal';
 import { Alert, Button, Card, cn, Drawer, Input, Modal, Pagination, Tabs } from '@/components/ui';
@@ -48,8 +49,10 @@ function quotaLines(item: MemberStatusItem): string[] {
 type ListResult = { key: string } & ({ data: StatusPage } | { error: string });
 
 /** Pagos, cuotas y mesa de entrada (Figma 16 y 27). */
-export default function AdminPaymentsPage() {
+function PaymentsDesk() {
   const wide = useIsWide();
+  // Recepción deriva acá con el socio a cobrar.
+  const requested = useSearchParams().get('memberId');
 
   const [tab, setTab] = useState<Tab>('ALL');
   const [search, setSearch] = useState('');
@@ -58,8 +61,8 @@ export default function AdminPaymentsPage() {
   const [result, setResult] = useState<ListResult | null>(null);
   const [counts, setCounts] = useState<Partial<Record<Tab, number>>>({});
   const [price, setPrice] = useState<Price | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(requested);
+  const [drawerOpen, setDrawerOpen] = useState(requested !== null);
   const [modal, setModal] = useState<'price' | 'job' | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -362,5 +365,13 @@ export default function AdminPaymentsPage() {
         </p>
       </Modal>
     </section>
+  );
+}
+
+export default function AdminPaymentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PaymentsDesk />
+    </Suspense>
   );
 }
