@@ -171,7 +171,7 @@ docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-
 
 ## Avance
 
-### Backend (33 / 35 issues)
+### Backend (34 / 35 issues)
 
 - [x] **Fase 1:** monorepo, Docker Compose, ESLint/Prettier, schema de Prisma y seed
 - [x] **Fase 2:** auth JWT/refresh, RBAC, recuperación de contraseña, auditoría y ABM de usuarios
@@ -183,7 +183,7 @@ docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-
 - [x] **Fase 8:** fichaje de entrenadores, salario y nómina admin
 - [x] **Fase 9:** dashboard y exportación a Excel
 - [x] **Fase 10:** PWA backend (Web Push y sincronización offline)
-- [ ] **Fase 11:** calidad y deploy _(hecho Swagger `#33`, CI `#35` y deploy Azure `#36`; falta tests con DB `#34`)_
+- [x] **Fase 11:** calidad y deploy _(Swagger `#33`, tests con DB `#34`, CI `#35` y deploy Azure `#36`)_
 
 ### Frontend (Next.js)
 
