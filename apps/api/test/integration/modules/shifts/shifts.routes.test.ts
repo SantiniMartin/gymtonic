@@ -302,6 +302,20 @@ describe('PUT /api/admin/shifts/:id', () => {
     );
   });
 
+  it('guarda en la auditoría el motivo de la corrección', async () => {
+    vi.mocked(shiftRepository.findById).mockResolvedValue(openShift);
+    vi.mocked(shiftRepository.update).mockResolvedValue(closedShift);
+
+    await request(app)
+      .put(url)
+      .set('Authorization', bearer('ADMIN', ADMIN_ID))
+      .send({ checkOut: '2026-12-04T14:00:00.000Z', note: '  Olvidó fichar la salida  ' });
+
+    expect(vi.mocked(shiftRepository.update).mock.calls[0]![2].diff).toMatchObject({
+      note: 'Olvidó fichar la salida',
+    });
+  });
+
   it('si el cambio no modifica nada, no escribe ni audita', async () => {
     vi.mocked(shiftRepository.findById).mockResolvedValue(closedShift);
 
@@ -312,5 +326,41 @@ describe('PUT /api/admin/shifts/:id', () => {
 
     expect(res.status).toBe(200);
     expect(shiftRepository.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/admin/shifts', () => {
+  it.each(['MEMBER', 'TRAINER'] as const)('con rol %s responde 403', async (role) => {
+    const res = await request(app)
+      .get(`/api/admin/shifts?trainerId=${TRAINER_ID}`)
+      .set('Authorization', bearer(role));
+
+    expect(res.status).toBe(403);
+    expect(shiftRepository.findShifts).not.toHaveBeenCalled();
+  });
+
+  it('sin un trainerId válido responde 400', async () => {
+    const res = await request(app)
+      .get('/api/admin/shifts')
+      .set('Authorization', bearer('ADMIN', ADMIN_ID));
+
+    expect(res.status).toBe(400);
+    expect(shiftRepository.findShifts).not.toHaveBeenCalled();
+  });
+
+  it('devuelve los turnos del entrenador en el rango pedido', async () => {
+    vi.mocked(shiftRepository.findShifts).mockResolvedValue([closedShift]);
+
+    const res = await request(app)
+      .get(`/api/admin/shifts?trainerId=${TRAINER_ID}&from=2026-12-01&to=2026-12-31`)
+      .set('Authorization', bearer('ADMIN', ADMIN_ID));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(shiftRepository.findShifts).toHaveBeenCalledWith({
+      trainerId: TRAINER_ID,
+      from: new Date('2026-12-01T00:00:00.000Z'),
+      to: new Date('2026-12-31T23:59:59.999Z'),
+    });
   });
 });

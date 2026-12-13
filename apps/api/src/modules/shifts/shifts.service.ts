@@ -76,7 +76,12 @@ export class ShiftService {
       {
         actorId,
         action: 'SHIFT_CORRECTED',
-        diff: { trainerId: shift.trainerId, before: diff.before, after: diff.after },
+        diff: {
+          trainerId: shift.trainerId,
+          before: diff.before,
+          after: diff.after,
+          ...(dto.note && { note: dto.note }),
+        },
       },
     );
     return ShiftDto.fromEntity(updated);

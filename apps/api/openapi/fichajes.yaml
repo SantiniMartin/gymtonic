@@ -81,6 +81,46 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/shifts:
+    get:
+      tags: [Fichajes]
+      summary: Ver los turnos de un entrenador
+      description: |
+        Turnos del entrenador indicado, del más reciente al más antiguo, opcionalmente
+        filtrados por la fecha de ingreso. Solo administradores.
+      parameters:
+        - name: trainerId
+          in: query
+          required: true
+          description: Id del entrenador.
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          description: Desde esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601).
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: Hasta esta fecha (YYYY-MM-DD, o fecha y hora ISO 8601). No puede ser anterior a `from`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Turnos del entrenador.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/shifts/{id}:
     put:
       tags: [Fichajes]
@@ -112,6 +152,10 @@ paths:
                 checkOut:
                   type: string
                   format: date-time
+                note:
+                  type: string
+                  maxLength: 300
+                  description: Motivo de la corrección. Queda guardado en la auditoría.
       responses:
         '200':
           description: Turno corregido.
