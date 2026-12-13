@@ -34,11 +34,15 @@ test.describe('Autenticación y redirección por rol', () => {
   test('el administrador entra a /admin y la sesión sobrevive a una recarga', async ({ page }) => {
     await login(page, USERS.admin);
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard y KPIs' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Rendimiento del gimnasio' }),
+    ).toBeVisible();
 
     await page.reload();
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard y KPIs' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Rendimiento del gimnasio' }),
+    ).toBeVisible();
   });
 
   test('el entrenador entra a /trainer', async ({ page }) => {
