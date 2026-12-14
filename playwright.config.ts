@@ -19,7 +19,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // `E2E_BROWSER_CHANNEL=chrome` usa el Chrome instalado, sin descargar Chromium.
+        ...(process.env.E2E_BROWSER_CHANNEL && { channel: process.env.E2E_BROWSER_CHANNEL }),
+      },
     },
   ],
   webServer: [

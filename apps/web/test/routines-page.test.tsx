@@ -122,6 +122,20 @@ describe('Mis rutinas', () => {
     expect(screen.getByRole('button', { name: 'Historial (1)' })).toBeTruthy();
   });
 
+  it('pide los checks desde hoy aunque la rutina empiece más adelante', async () => {
+    apiMock.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/me/routines'
+          ? [{ ...routine, startDate: '2099-01-01' }]
+          : [{ date: 'x', routines: [{ routineId: 'r1', routineName: 'P', checks: history }] }],
+      ),
+    );
+    render(<RoutinesPage />);
+    await screen.findByTestId('day-progress');
+
+    expect(progress()).toBe('1 de 3 ejercicios completados');
+  });
+
   it('tildar un ejercicio lo guarda y sube el progreso al instante', async () => {
     render(<RoutinesPage />);
     await screen.findByTestId('day-progress');
