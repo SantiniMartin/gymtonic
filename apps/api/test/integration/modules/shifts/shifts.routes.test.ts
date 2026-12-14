@@ -14,6 +14,7 @@ vi.mock('../../../../src/modules/shifts/shifts.repository.js', () => ({
     findShifts: vi.fn(),
     findById: vi.fn(),
     update: vi.fn(),
+    createManual: vi.fn(),
   },
 }));
 
@@ -362,5 +363,76 @@ describe('GET /api/admin/shifts', () => {
       from: new Date('2026-12-01T00:00:00.000Z'),
       to: new Date('2026-12-31T23:59:59.999Z'),
     });
+  });
+});
+
+describe('POST /api/admin/shifts', () => {
+  const body = {
+    trainerId: TRAINER_ID,
+    checkIn: '2026-12-04T10:00:00.000Z',
+    checkOut: '2026-12-04T14:00:00.000Z',
+    note: '  Olvidó fichar  ',
+  };
+  const post = (data: object, role: Role = 'ADMIN') =>
+    request(app).post('/api/admin/shifts').set('Authorization', bearer(role, ADMIN_ID)).send(data);
+
+  it.each(['MEMBER', 'TRAINER'] as const)('con rol %s responde 403', async (role) => {
+    const res = await post(body, role);
+
+    expect(res.status).toBe(403);
+    expect(shiftRepository.createManual).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sin entrenador', { trainerId: undefined }],
+    ['sin ingreso', { checkIn: undefined }],
+    ['sin egreso', { checkOut: undefined }],
+    ['sin motivo', { note: '   ' }],
+    ['con fecha futura', { checkOut: '2999-01-01T00:00:00.000Z' }],
+    ['con egreso igual al ingreso', { checkOut: body.checkIn }],
+    ['de más de 24 horas', { checkIn: '2026-12-01T10:00:00.000Z' }],
+  ])('%s responde 400', async (_nombre, change) => {
+    const res = await post({ ...body, ...change });
+
+    expect(res.status).toBe(400);
+    expect(shiftRepository.createManual).not.toHaveBeenCalled();
+  });
+
+  it('agrega el turno, calcula la duración y lo audita con el admin como actor', async () => {
+    vi.mocked(shiftRepository.createManual).mockResolvedValue(closedShift);
+
+    const res = await post(body);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ id: SHIFT_ID, durationMinutes: 240, open: false });
+    expect(shiftRepository.createManual).toHaveBeenCalledWith(
+      {
+        trainerId: TRAINER_ID,
+        checkIn: new Date(body.checkIn),
+        checkOut: new Date(body.checkOut),
+        durationMinutes: 240,
+      },
+      {
+        actorId: ADMIN_ID,
+        action: 'SHIFT_CREATED',
+        diff: {
+          trainerId: TRAINER_ID,
+          after: { checkIn: body.checkIn, checkOut: body.checkOut, durationMinutes: 240 },
+          note: 'Olvidó fichar',
+        },
+      },
+    );
+  });
+
+  it.each([
+    ['TRAINER_NOT_FOUND', 404],
+    ['PERIOD_PAID', 409],
+    ['OVERLAP', 409],
+  ] as const)('si el repository informa %s responde %i', async (failure, status) => {
+    vi.mocked(shiftRepository.createManual).mockResolvedValue(failure);
+
+    const res = await post(body);
+
+    expect(res.status).toBe(status);
   });
 });

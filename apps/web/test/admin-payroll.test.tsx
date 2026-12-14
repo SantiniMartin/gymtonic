@@ -119,6 +119,38 @@ describe('AdminPayrollPage', () => {
     expect(calls('POST')[0]![0]).toBe('/admin/payroll/generate');
   });
 
+  it('agrega un turno que no se fichó y recalcula la nómina', async () => {
+    render(<AdminPayrollPage />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Revisar turnos' }))[0]!);
+
+    const drawer = screen.getByRole('dialog');
+    fireEvent.click(
+      await within(drawer).findByRole('button', { name: '+ Agregar turno manual omitido' }),
+    );
+    const fill = (label: RegExp, value: string) =>
+      fireEvent.change(within(drawer).getByLabelText(label), { target: { value } });
+    fill(/Fecha/, '2026-12-01');
+    fill(/Hora de ingreso/, '16:00');
+    fill(/Hora de egreso/, '21:00');
+    fill(/Nota de auditoría/, 'No fichó ese día');
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Agregar turno y recalcular' }));
+
+    await screen.findByText(/Turno agregado\. Nómina calculada/);
+    expect(calls('POST')[0]).toEqual([
+      '/admin/shifts',
+      {
+        method: 'POST',
+        json: {
+          trainerId: 't-a',
+          checkIn: new Date(2026, 11, 1, 16, 0).toISOString(),
+          checkOut: new Date(2026, 11, 1, 21, 0).toISOString(),
+          note: 'No fichó ese día',
+        },
+      },
+    ]);
+    expect(calls('POST')[1]![0]).toBe('/admin/payroll/generate');
+  });
+
   it('los turnos de una nómina pagada son de solo lectura', async () => {
     render(<AdminPayrollPage />);
     fireEvent.click((await screen.findAllByRole('button', { name: 'Revisar turnos' }))[1]!);
@@ -126,5 +158,6 @@ describe('AdminPayrollPage', () => {
     const drawer = screen.getByRole('dialog');
     await within(drawer).findByText('Turno abierto');
     expect(within(drawer).queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: /Agregar turno/ })).toBeNull();
   });
 });

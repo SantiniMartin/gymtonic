@@ -62,7 +62,7 @@ export default function AdminPayrollPage() {
   const closeDrawer = useCallback(() => setReviewing(null), []);
   const closeConfirm = useCallback(() => setPaying(null), []);
 
-  async function generate(afterCorrection = false) {
+  async function generate(change?: 'corrected' | 'added') {
     setBusy(true);
     setNotice(null);
     setActionError(null);
@@ -75,12 +75,12 @@ export default function AdminPayrollPage() {
         ? ` ${counted(r.skippedPaidCount, 'pagada no cambió', 'pagadas no cambiaron')}.`
         : '';
       setNotice(
-        `${afterCorrection ? 'Turno corregido. ' : ''}Nómina calculada: ${counted(r.generatedCount, 'nueva', 'nuevas')}, ${counted(r.updatedCount, 'actualizada', 'actualizadas')}.${skipped}`,
+        `${change ? (change === 'added' ? 'Turno agregado. ' : 'Turno corregido. ') : ''}Nómina calculada: ${counted(r.generatedCount, 'nueva', 'nuevas')}, ${counted(r.updatedCount, 'actualizada', 'actualizadas')}.${skipped}`,
       );
     } catch (err) {
       const reason = userErrorMessage(err, 'No se pudo calcular la nómina.');
       setActionError(
-        afterCorrection ? `El turno se guardó, pero falta recalcular la nómina: ${reason}` : reason,
+        change ? `El turno se guardó, pero falta recalcular la nómina: ${reason}` : reason,
       );
     } finally {
       setBusy(false);
@@ -237,9 +237,7 @@ export default function AdminPayrollPage() {
         )}
       </Card>
 
-      {reviewed && (
-        <ShiftsDrawer payroll={reviewed} onClose={closeDrawer} onCorrected={() => generate(true)} />
-      )}
+      {reviewed && <ShiftsDrawer payroll={reviewed} onClose={closeDrawer} onSaved={generate} />}
 
       {paying && (
         <Modal

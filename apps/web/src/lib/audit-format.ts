@@ -45,6 +45,7 @@ const ACTIONS: Record<string, string> = {
   PAYROLL_GENERATED: 'Cálculo de nómina',
   PAYROLL_PAID: 'Liquidación abonada',
   SHIFT_CORRECTED: 'Corrección de turno',
+  SHIFT_CREATED: 'Turno agregado a mano',
 };
 
 export const actionLabel = (action: string): string => ACTIONS[action] ?? 'Otro movimiento';

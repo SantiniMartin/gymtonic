@@ -121,6 +121,56 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Fichajes]
+      summary: Agregar un turno no fichado
+      description: |
+        Para cargar un turno del que el entrenador no marcó ni ingreso ni egreso. Las fechas no
+        pueden ser futuras, el egreso debe ser posterior al ingreso y el turno no puede durar
+        más de 24 horas. No puede superponerse con otro turno del entrenador ni caer en un mes
+        con la nómina ya pagada. Queda registrado en la auditoría. Solo administradores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trainerId, checkIn, checkOut, note]
+              properties:
+                trainerId:
+                  type: string
+                  format: uuid
+                checkIn:
+                  type: string
+                  format: date-time
+                checkOut:
+                  type: string
+                  format: date-time
+                note:
+                  type: string
+                  maxLength: 300
+                  description: Motivo del alta. Queda guardado en la auditoría.
+      responses:
+        '201':
+          description: Turno agregado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shift'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Se superpone con otro turno, o la nómina de ese mes ya se pagó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /admin/shifts/{id}:
     put:
       tags: [Fichajes]

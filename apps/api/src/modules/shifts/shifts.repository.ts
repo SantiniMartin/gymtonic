@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { PayrollStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 import { shiftDurationMinutes } from '../../lib/shift-duration.js';
 import { auditRepository, type AuditEntry } from '../audit/audit.repository.js';
@@ -18,6 +18,16 @@ export interface ShiftChanges {
   checkOut: Date | null;
   durationMinutes: number | null;
 }
+
+export interface NewShift {
+  trainerId: string;
+  checkIn: Date;
+  checkOut: Date;
+  durationMinutes: number;
+}
+
+/** Por qué no se pudo dar de alta un turno manual. */
+export type CreateShiftFailure = 'TRAINER_NOT_FOUND' | 'PERIOD_PAID' | 'OVERLAP';
 
 const shiftSelect = {
   id: true,
@@ -78,6 +88,44 @@ export class ShiftRepository {
 
   findById(id: string): Promise<ShiftEntity | null> {
     return prisma.trainerShift.findUnique({ where: { id }, select: shiftSelect });
+  }
+
+  /**
+   * Alta manual del admin: valida contra la base y guarda el turno y su auditoría en la misma
+   * transacción. Un turno abierto ocupa desde su ingreso en adelante.
+   */
+  createManual(shift: NewShift, audit: ShiftAudit): Promise<ShiftEntity | CreateShiftFailure> {
+    const { trainerId, checkIn, checkOut } = shift;
+    // El mismo mes (en UTC) con el que la nómina agrupa los turnos.
+    const period = checkIn.toISOString().slice(0, 7);
+
+    return prisma.$transaction(async (tx) => {
+      const trainer = await tx.trainerProfile.findUnique({
+        where: { userId: trainerId },
+        select: { userId: true },
+      });
+      if (!trainer) return 'TRAINER_NOT_FOUND';
+
+      const paid = await tx.payroll.findFirst({
+        where: { trainerId, period, status: PayrollStatus.PAID },
+        select: { id: true },
+      });
+      if (paid) return 'PERIOD_PAID';
+
+      const overlapping = await tx.trainerShift.findFirst({
+        where: {
+          trainerId,
+          checkIn: { lt: checkOut },
+          OR: [{ checkOut: null }, { checkOut: { gt: checkIn } }],
+        },
+        select: { id: true },
+      });
+      if (overlapping) return 'OVERLAP';
+
+      const created = await tx.trainerShift.create({ data: shift, select: shiftSelect });
+      await auditRepository.record({ ...audit, entity: 'TrainerShift', entityId: created.id }, tx);
+      return created;
+    });
   }
 
   /** Corrección del admin: guarda el cambio y su auditoría en la misma transacción. */

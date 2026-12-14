@@ -119,6 +119,46 @@ export class UpdateShiftDto {
   }
 }
 
+const MAX_SHIFT_HOURS = 24;
+
+/** POST /api/admin/shifts — alta de un turno que el entrenador no fichó. */
+export class CreateShiftDto {
+  constructor(
+    public readonly trainerId: string,
+    public readonly checkIn: Date,
+    public readonly checkOut: Date,
+    /** Motivo del alta: queda en la auditoría. */
+    public readonly note: string,
+  ) {}
+
+  static fromBody(body: unknown): CreateShiftDto {
+    const data = (body ?? {}) as Record<string, unknown>;
+    const errors: string[] = [];
+
+    if (!isUuid(data.trainerId)) errors.push('trainerId: debe ser un UUID válido');
+    for (const field of ['checkIn', 'checkOut'] as const) {
+      if (data[field] === undefined) errors.push(`${field}: es obligatorio`);
+    }
+    const checkIn = parseBodyDate('checkIn', data.checkIn, errors);
+    const checkOut = parseBodyDate('checkOut', data.checkOut, errors);
+
+    if (checkIn && checkOut) {
+      if (checkOut <= checkIn) {
+        errors.push('checkOut: debe ser posterior a checkIn');
+      } else if (checkOut.getTime() - checkIn.getTime() > MAX_SHIFT_HOURS * 3_600_000) {
+        errors.push(`checkOut: el turno no puede durar más de ${MAX_SHIFT_HOURS} horas`);
+      }
+    }
+    const note = typeof data.note === 'string' ? data.note.trim() : '';
+    if (!note || note.length > MAX_NOTE) {
+      errors.push(`note: es obligatorio y admite hasta ${MAX_NOTE} caracteres`);
+    }
+    if (errors.length > 0) throw HttpError.validation(errors);
+
+    return new CreateShiftDto(data.trainerId as string, checkIn!, checkOut!, note);
+  }
+}
+
 // ── Lo que devuelve el repository ──
 
 export interface ShiftEntity {

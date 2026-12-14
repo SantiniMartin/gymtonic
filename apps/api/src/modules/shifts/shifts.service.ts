@@ -1,7 +1,12 @@
 import { diffFields, isEmptyDiff } from '../../lib/diff.js';
 import { HttpError } from '../../lib/http-error.js';
 import { shiftDurationMinutes } from '../../lib/shift-duration.js';
-import { ShiftDto, type ListShiftsQueryDto, type UpdateShiftDto } from './shifts.dto.js';
+import {
+  ShiftDto,
+  type CreateShiftDto,
+  type ListShiftsQueryDto,
+  type UpdateShiftDto,
+} from './shifts.dto.js';
 import { shiftRepository } from './shifts.repository.js';
 
 /** Campos del turno que se comparan para la auditoría. */
@@ -35,6 +40,41 @@ export class ShiftService {
       to: query.to,
     });
     return shifts.map(ShiftDto.fromEntity);
+  }
+
+  /**
+   * Alta por el admin de un turno que el entrenador no fichó. No se permite superponerlo con
+   * otro ni cargarlo en un mes cuya nómina ya se pagó.
+   */
+  async createManual(actorId: string, dto: CreateShiftDto): Promise<ShiftDto> {
+    const { trainerId, checkIn, checkOut, note } = dto;
+    const durationMinutes = shiftDurationMinutes(checkIn, checkOut);
+
+    const result = await shiftRepository.createManual(
+      { trainerId, checkIn, checkOut, durationMinutes },
+      {
+        actorId,
+        action: 'SHIFT_CREATED',
+        diff: {
+          trainerId,
+          after: {
+            checkIn: checkIn.toISOString(),
+            checkOut: checkOut.toISOString(),
+            durationMinutes,
+          },
+          note,
+        },
+      },
+    );
+
+    if (result === 'TRAINER_NOT_FOUND') throw HttpError.notFound('Entrenador no encontrado');
+    if (result === 'PERIOD_PAID') {
+      throw HttpError.conflict('La nómina de ese mes ya se pagó: no se le pueden agregar turnos');
+    }
+    if (result === 'OVERLAP') {
+      throw HttpError.conflict('El turno se superpone con otro turno del entrenador');
+    }
+    return ShiftDto.fromEntity(result);
   }
 
   /**
