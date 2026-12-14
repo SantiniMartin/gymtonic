@@ -1,5 +1,6 @@
 import type { Writable } from 'node:stream';
 import PDFDocument from 'pdfkit';
+import { translateMuscle, translateName } from '../exercises/i18n/translate.js';
 import { getExercisePng } from './exercise-image.js';
 import type { RoutineForPdf } from './routines.repository.js';
 
@@ -106,7 +107,12 @@ export async function writeRoutinePdf(routine: RoutineForPdf, out: Writable): Pr
       doc
         .font('Helvetica-Bold')
         .fontSize(12)
-        .text(`${item.order}. ${item.exercise.name}`, textX, top, { width: textWidth });
+        .text(
+          `${item.order}. ${translateName(item.exercise.externalId, item.exercise.name)}`,
+          textX,
+          top,
+          { width: textWidth },
+        );
 
       const details = [`${item.sets} x ${item.reps}`];
       if (item.restSec) details.push(`descanso ${item.restSec} s`);
@@ -118,9 +124,8 @@ export async function writeRoutinePdf(routine: RoutineForPdf, out: Writable): Pr
 
       doc.fontSize(10).fillColor('#555555');
       if (item.exercise.targetMuscles.length > 0) {
-        doc.text(`Músculo: ${item.exercise.targetMuscles.join(', ')}`, textX, doc.y, {
-          width: textWidth,
-        });
+        const muscles = item.exercise.targetMuscles.map(translateMuscle).join(', ');
+        doc.text(`Músculo: ${muscles}`, textX, doc.y, { width: textWidth });
       }
       if (item.notes) {
         doc.text(`Notas: ${item.notes}`, textX, doc.y, { width: textWidth });

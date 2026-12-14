@@ -113,7 +113,7 @@ describe('ExerciseService', () => {
 
       expect(client.getExerciseById).toHaveBeenCalledWith('EIeI8Vf');
       expect(repo.upsert).toHaveBeenCalledWith(remoteBench);
-      expect(result.name).toBe('barbell bench press');
+      expect(result.name).toBe('Press de banca con barra');
     });
 
     it('si ExerciseDB está caído y hay copia vencida en caché, responde con la caché', async () => {

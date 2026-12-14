@@ -2,6 +2,7 @@ import { HttpError } from '../../lib/http-error.js';
 import { isDayOfWeek, isNonEmptyString, isUuid } from '../../lib/validators.js';
 import { parseDateOnly } from '../progress/progress.dto.js';
 import type { ExerciseCache } from '@prisma/client';
+import { translateName, translateSteps } from '../exercises/i18n/translate.js';
 import type { CheckWithRelations, RoutineWithDays } from './routines.repository.js';
 
 const MAX_CLIENT_ID_LENGTH = 64;
@@ -555,19 +556,23 @@ export class ExerciseInfoResponseDto {
     public readonly bodyParts: string[],
     public readonly equipments: string[],
     public readonly secondaryMuscles: string[],
-    public readonly instructions: unknown,
+    public readonly instructions: string[],
+    /** Nombre en inglés, solo si `name` está traducido. */
+    public readonly originalName: string | null,
   ) {}
 
   static fromEntity(e: ExerciseCache): ExerciseInfoResponseDto {
+    const name = translateName(e.externalId, e.name);
     return new ExerciseInfoResponseDto(
       e.externalId,
-      e.name,
+      name,
       e.gifUrl,
       e.targetMuscles,
       e.bodyParts,
       e.equipments,
       e.secondaryMuscles,
-      e.instructions,
+      translateSteps(e.instructions),
+      name === e.name ? null : e.name,
     );
   }
 }
@@ -684,7 +689,13 @@ export class RoutineCheckResponseDto {
       { id: e.routineDay.routine.id, name: e.routineDay.routine.name },
       { id: e.routineDay.id, title: e.routineDay.title },
       e.routineExercise
-        ? { id: e.routineExercise.id, name: e.routineExercise.exercise.name }
+        ? {
+            id: e.routineExercise.id,
+            name: translateName(
+              e.routineExercise.exercise.externalId,
+              e.routineExercise.exercise.name,
+            ),
+          }
         : null,
     );
   }
