@@ -185,10 +185,10 @@ describe('Mis rutinas', () => {
     expect(screen.getAllByRole('button', { name: 'Desmarcar día' }).length).toBeGreaterThan(0);
   });
 
-  it('"Ver GIF" muestra la ficha con pasos y la recomendación del entrenador', async () => {
+  it('"Ver ejercicio" muestra la ficha con pasos y la recomendación del entrenador', async () => {
     render(<RoutinesPage />);
     await screen.findByTestId('day-progress');
-    fireEvent.click(screen.getByRole('button', { name: 'Ver GIF de Camilla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver ejercicio Camilla' }));
 
     const panel = screen.getByRole('complementary', { name: 'Detalle del ejercicio' });
     expect(within(panel).getByRole('heading', { name: 'Camilla' })).toBeTruthy();

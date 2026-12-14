@@ -85,7 +85,7 @@ export function CatalogPicker({ onAdd }: { onAdd: (exercise: ExerciseInfo) => vo
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Buscar en inglés (ej. squat)…"
+        placeholder="Buscar en español o inglés (ej. sentadilla)…"
       />
       <div className="grid gap-2">
         <Select
@@ -144,9 +144,9 @@ export function CatalogPicker({ onAdd }: { onAdd: (exercise: ExerciseInfo) => vo
                     variant="secondary"
                     size="sm"
                     onClick={() => setPreview(exercise)}
-                    aria-label={`Ver GIF de ${exerciseName(exercise)}`}
+                    aria-label={`Ver ejercicio ${exerciseName(exercise)}`}
                   >
-                    Ver GIF
+                    Ver ejercicio
                   </Button>
                   <Button
                     variant="secondary"

@@ -420,7 +420,7 @@ export default function MemberRoutinesPage() {
           </div>
 
           {/* Encabezado de columnas (solo escritorio) */}
-          <div className="hidden grid-cols-[minmax(0,1fr)_56px_56px_72px_64px_64px] gap-2 border-b border-border pb-2 font-mono text-[11px] tracking-[0.08em] text-text-muted uppercase lg:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_56px_56px_72px_64px_84px] gap-2 border-b border-border pb-2 font-mono text-[11px] tracking-[0.08em] text-text-muted uppercase lg:grid">
             <span>Ejercicio</span>
             <span>Ser.</span>
             <span>Reps</span>
@@ -437,7 +437,7 @@ export default function MemberRoutinesPage() {
                 <li
                   key={e.id}
                   className={cn(
-                    'flex items-center gap-3 rounded-[14px] border p-3 transition-colors lg:grid lg:grid-cols-[minmax(0,1fr)_56px_56px_72px_64px_64px] lg:gap-2 lg:rounded-none lg:border-0 lg:border-b lg:border-border lg:px-0 lg:py-3.5',
+                    'flex items-center gap-3 rounded-[14px] border p-3 transition-colors lg:grid lg:grid-cols-[minmax(0,1fr)_56px_56px_72px_64px_84px] lg:gap-2 lg:rounded-none lg:border-0 lg:border-b lg:border-border lg:px-0 lg:py-3.5',
                     selected ? 'border-accent/50' : 'border-border',
                   )}
                 >
@@ -497,7 +497,7 @@ export default function MemberRoutinesPage() {
                   <button
                     type="button"
                     onClick={() => showDetail(e)}
-                    aria-label={`Ver GIF de ${exerciseName(e.exercise)}`}
+                    aria-label={`Ver ejercicio ${exerciseName(e.exercise)}`}
                     className={cn(
                       'shrink-0 cursor-pointer rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent lg:border-0 lg:px-0 lg:py-0 lg:text-left lg:font-normal lg:text-text-secondary lg:hover:text-accent-text',
                       selected
@@ -505,8 +505,10 @@ export default function MemberRoutinesPage() {
                         : 'border-border bg-surface-muted text-text',
                     )}
                   >
-                    <span className="lg:hidden">Ver GIF</span>
-                    <span className="hidden lg:inline">{selected ? 'Viendo' : 'Ver GIF'}</span>
+                    <span className="lg:hidden">Ver ejercicio</span>
+                    <span className="hidden lg:inline">
+                      {selected ? 'Viendo' : 'Ver ejercicio'}
+                    </span>
                   </button>
                 </li>
               );
