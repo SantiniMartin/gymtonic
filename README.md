@@ -50,7 +50,7 @@ apps/
       components/       AppShell, AccountModal, ThemeSwitch, ui/ (kit), auth/, schedule/
       lib/              api (fetch + refresh), auth-context, theme-context, navegación y utilidades
     test/               Tests unitarios (Vitest + Testing Library)
-e2e/                    Tests end-to-end con Playwright (smoke, auth, onboarding)
+e2e/                    Tests end-to-end con Playwright (login por rol, alta, rutina y recepción)
 docs/                   Plan, backlog y guía de arquitectura
 ```
 
@@ -81,6 +81,27 @@ pnpm dev
 - **Mailhog (emails de desarrollo):** http://localhost:8025
 
 > Si ya tenés un PostgreSQL, Redis u otro servicio local ocupando los puertos `5432` o `6379`, mapeá los de Docker a otros (por ejemplo `5434` y `6380`) en un archivo local `docker-compose.override.yml` (ignorado por git) y actualizá los puertos en `apps/api/.env`.
+
+### Variables de entorno del web
+
+El frontend usa una sola variable propia y ninguna `NEXT_PUBLIC_*`: el navegador nunca conoce la URL de la API.
+
+| Variable           | Por defecto             | Uso                                                                 |
+| ------------------ | ----------------------- | ------------------------------------------------------------------- |
+| `API_INTERNAL_URL` | `http://localhost:4000` | A dónde reenvía el web las rutas `/api/*`. Se fija **al compilar**. |
+
+En desarrollo no hace falta configurarla; para cambiarla, copiá `apps/web/.env.example` a `apps/web/.env.local`.
+
+### Tests end-to-end
+
+Necesitan PostgreSQL con las migraciones y el seed aplicados (`pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`). Playwright levanta la API y el web.
+
+```bash
+pnpm exec playwright install chromium   # solo la primera vez
+pnpm test:e2e
+```
+
+Con Google Chrome instalado se puede evitar la descarga usando `E2E_BROWSER_CHANNEL=chrome`. Cubren el login y la redirección por rol, el alta del socio hasta su pase QR, la rutina con su historial, y la recepción (acceso permitido, con aviso y denegado, y cobro en caja). Cada test crea sus datos o los deja como estaban.
 
 ---
 
@@ -167,6 +188,14 @@ Build local de la imagen web:
 docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-de-la-api> -t gymtonic-web .
 ```
 
+**HTTPS:** la cámara del kiosco QR y la instalación como PWA solo funcionan con HTTPS. Azure Container Apps lo provee en su dominio.
+
+### Alternativa: web en Vercel
+
+1. Importar el repositorio y elegir `apps/web` como _Root Directory_ (Vercel detecta Next.js y pnpm).
+2. Definir `API_INTERNAL_URL` con la URL pública HTTPS de la API antes del primer build.
+3. En la API, apuntar `WEB_BASE_URL` al dominio de Vercel (se usa en los enlaces de los correos).
+
 ---
 
 ## Créditos del catálogo de ejercicios
@@ -194,5 +223,9 @@ Los nombres, las instrucciones y las imágenes de los ejercicios provienen de [E
 - [x] Base Next.js, tokens de diseño y kit de UI (`/ui-kit`)
 - [x] Autenticación, AppShell por rol y pantallas de login, recuperar y restablecer contraseña
 - [x] Onboarding del alumno en 2 pasos (horarios + entrenador)
-- [ ] Home del alumno con QR rotativo, rutinas, progreso, horarios y cuotas
-- [ ] Paneles de entrenador (alumnos, rutinas, turnos, sueldo) y administrador (dashboard, usuarios, pagos, nómina, acceso, auditoría)
+- [x] Home del alumno con QR rotativo, rutinas con historial, progreso, horarios y cuotas
+- [x] Catálogo de ejercicios en español, para alumnos y entrenadores
+- [x] Panel del entrenador: alumnos, armador de rutinas, fichaje y sueldo
+- [x] Panel del administrador: dashboard con exportación a Excel, usuarios y disponibilidad de entrenadores, pagos y cuotas, nómina con turnos manuales, kiosco QR y auditoría
+- [x] PWA instalable, checks sin conexión y notificaciones push
+- [x] Tests end-to-end de los flujos por rol, CI y configuración de deploy

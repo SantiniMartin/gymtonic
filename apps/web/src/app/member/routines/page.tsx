@@ -30,6 +30,9 @@ import {
 
 const DESKTOP = '(min-width: 1024px)';
 
+/** Una rutina que empieza más adelante igual puede marcarse hoy: el rango nunca arranca después. */
+const checksFrom = (startDate: string, today: string) => (startDate < today ? startDate : today);
+
 /** Mis rutinas (Figma 06, 21, M02 y M03). */
 export default function MemberRoutinesPage() {
   const [today] = useState(() => new Date());
@@ -55,7 +58,9 @@ export default function MemberRoutinesPage() {
       try {
         const list = await api<Routine[]>('/me/routines');
         const first = list[0];
-        const loaded = first ? await fetchChecks(first.startDate, todayKey) : [];
+        const loaded = first
+          ? await fetchChecks(checksFrom(first.startDate, todayKey), todayKey)
+          : [];
         if (cancelled) return;
         setRoutines(list);
         setChecks(loaded);
@@ -78,7 +83,7 @@ export default function MemberRoutinesPage() {
     if (!routineStart) return;
     async function reload() {
       try {
-        setChecks(await fetchChecks(routineStart!, todayKey));
+        setChecks(await fetchChecks(checksFrom(routineStart!, todayKey), todayKey));
       } catch {
         // Si falla, se conservan los checks que ya están en pantalla.
       }
