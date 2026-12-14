@@ -169,6 +169,10 @@ docker build -f apps/web/Dockerfile   --build-arg API_INTERNAL_URL=https://<url-
 
 ---
 
+## Créditos del catálogo de ejercicios
+
+Los nombres, las instrucciones y las imágenes de los ejercicios provienen de [ExerciseDB](https://github.com/ExerciseDB/exercisedb-api) (© AscendAPI) y conservan los derechos de sus autores. Las traducciones al español son de este proyecto, que tiene fines académicos; antes de usarlo en un gimnasio real hay que confirmar los términos de uso con ExerciseDB.
+
 ## Avance
 
 ### Backend (34 / 35 issues)

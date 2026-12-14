@@ -11,9 +11,10 @@ vi.mock('@/lib/api', () => ({
 
 const mockApi = vi.mocked(api);
 
-const exercise = (externalId: string, name: string) => ({
+const exercise = (externalId: string, name: string, originalName: string | null = null) => ({
   externalId,
   name,
+  originalName,
   gifUrl: `https://static.exercisedb.dev/media/${externalId}.gif`,
   targetMuscles: ['quads'],
   bodyParts: ['upper legs'],
@@ -22,10 +23,16 @@ const exercise = (externalId: string, name: string) => ({
   instructions: ['Step:1 Stand tall.'],
 });
 
-let items = [exercise('qXTaZnJ', 'barbell full squat'), exercise('abc123', 'sled leg press')];
+let items = [
+  exercise('qXTaZnJ', 'Sentadilla completa con barra', 'barbell full squat'),
+  exercise('abc123', 'sled leg press'),
+];
 
 beforeEach(() => {
-  items = [exercise('qXTaZnJ', 'barbell full squat'), exercise('abc123', 'sled leg press')];
+  items = [
+    exercise('qXTaZnJ', 'Sentadilla completa con barra', 'barbell full squat'),
+    exercise('abc123', 'sled leg press'),
+  ];
   mockApi.mockReset();
   mockApi.mockImplementation((path: string) =>
     Promise.resolve(

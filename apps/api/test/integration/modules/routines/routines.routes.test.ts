@@ -178,6 +178,7 @@ describe('GET /api/me/routines', () => {
                   equipments: ['barra'],
                   secondaryMuscles: ['glúteos'],
                   instructions: ['Bajá controlado', 'Subí empujando el piso'],
+                  originalName: null,
                 },
               },
             ],

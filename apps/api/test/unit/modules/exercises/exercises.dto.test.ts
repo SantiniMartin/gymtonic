@@ -73,13 +73,14 @@ describe('ExerciseResponseDto', () => {
 
     expect(dto).toEqual({
       externalId: 'EIeI8Vf',
-      name: 'barbell bench press',
+      name: 'Press de banca con barra',
+      originalName: 'barbell bench press',
       gifUrl: 'https://static.exercisedb.dev/media/EIeI8Vf.gif',
       targetMuscles: ['pectorals'],
       bodyParts: ['chest'],
       equipments: ['barbell'],
       secondaryMuscles: ['triceps'],
-      instructions: ['Step:1 Preparar', 'Step:2 Empujar'],
+      instructions: ['Preparar', 'Empujar'],
     });
   });
 });

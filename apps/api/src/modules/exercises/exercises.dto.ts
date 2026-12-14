@@ -2,6 +2,7 @@ import type { ExerciseCache } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { PaginationDto } from '../../lib/pagination.js';
 import { isNonEmptyString } from '../../lib/validators.js';
+import { translateName, translateSteps } from './i18n/translate.js';
 
 function parseOptionalQueryString(
   query: Record<string, unknown>,
@@ -81,22 +82,23 @@ export class ExerciseResponseDto {
     public readonly equipments: string[],
     public readonly secondaryMuscles: string[],
     public readonly instructions: string[],
+    /** Nombre en inglés, solo si `name` está traducido. */
+    public readonly originalName: string | null,
   ) {}
 
   static fromEntity(entity: ExerciseCache): ExerciseResponseDto {
-    const instructions = Array.isArray(entity.instructions)
-      ? entity.instructions.filter((step): step is string => typeof step === 'string')
-      : [];
+    const name = translateName(entity.externalId, entity.name);
 
     return new ExerciseResponseDto(
       entity.externalId,
-      entity.name,
+      name,
       entity.gifUrl,
       entity.targetMuscles,
       entity.bodyParts,
       entity.equipments,
       entity.secondaryMuscles,
-      instructions,
+      translateSteps(entity.instructions),
+      name === entity.name ? null : entity.name,
     );
   }
 }

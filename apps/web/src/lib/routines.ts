@@ -18,6 +18,7 @@ export interface ExerciseInfo {
   equipments: string[];
   secondaryMuscles: string[];
   instructions: string[];
+  originalName?: string | null;
 }
 
 export interface RoutineExercise {

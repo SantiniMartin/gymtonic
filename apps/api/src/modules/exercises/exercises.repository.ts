@@ -1,6 +1,7 @@
 import type { ExerciseCache, Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 import type { ExternalExercise } from './exercisedb.client.js';
+import { translateName } from './i18n/translate.js';
 
 /** Valores de filtro presentes en el catálogo. */
 export interface ExerciseFilters {
@@ -30,6 +31,13 @@ function toCachePayload(exercise: ExternalExercise, fetchedAt: Date) {
     fetchedAt,
   };
 }
+
+/** Sin mayúsculas ni tildes, para que "biceps" encuentre "Bíceps". */
+const normalize = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 export class ExerciseRepository {
   findByExternalId(externalId: string): Promise<ExerciseCache | null> {
@@ -67,13 +75,15 @@ export class ExerciseRepository {
     );
   }
 
+  /**
+   * El nombre en español no está en la base, así que la búsqueda y el orden se resuelven acá:
+   * primero los ids y nombres que pasan los filtros (el catálogo son ~1500) y después la página.
+   * La búsqueda acepta español o inglés: cada palabra tiene que estar en el nombre.
+   */
   async searchCached(
     params: SearchCachedExercisesParams,
   ): Promise<{ items: ExerciseCache[]; total: number }> {
     const where: Prisma.ExerciseCacheWhereInput = {
-      ...(params.search && {
-        name: { contains: params.search, mode: 'insensitive' },
-      }),
       ...(params.bodyPart && {
         bodyParts: { has: params.bodyPart },
       }),
@@ -85,17 +95,29 @@ export class ExerciseRepository {
       }),
     };
 
-    const [items, total] = await prisma.$transaction([
-      prisma.exerciseCache.findMany({
-        where,
-        orderBy: [{ name: 'asc' }, { externalId: 'asc' }],
-        skip: params.skip,
-        take: params.take,
-      }),
-      prisma.exerciseCache.count({ where }),
-    ]);
+    const rows = await prisma.exerciseCache.findMany({
+      where,
+      select: { externalId: true, name: true },
+    });
+    const words = normalize(params.search ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const matches = (name: string) => words.every((word) => normalize(name).includes(word));
 
-    return { items, total };
+    const found = rows
+      .map((row) => ({ ...row, translated: translateName(row.externalId, row.name) }))
+      .filter((row) => matches(row.translated) || matches(row.name))
+      .sort(
+        (a, b) =>
+          a.translated.localeCompare(b.translated, 'es') ||
+          a.externalId.localeCompare(b.externalId),
+      );
+    const ids = found.slice(params.skip, params.skip + params.take).map((row) => row.externalId);
+
+    const page = await prisma.exerciseCache.findMany({ where: { externalId: { in: ids } } });
+    const byId = new Map(page.map((exercise) => [exercise.externalId, exercise]));
+
+    return { items: ids.flatMap((id) => byId.get(id) ?? []), total: found.length };
   }
 
   async getDistinctFiltersFromCache(): Promise<ExerciseFilters> {

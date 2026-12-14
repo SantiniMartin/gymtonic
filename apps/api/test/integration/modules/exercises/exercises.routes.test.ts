@@ -207,7 +207,7 @@ describe('GET /api/exercises/:externalId', () => {
       .set('Authorization', bearer('TRAINER'));
 
     expect(firstRes.status).toBe(200);
-    expect(firstRes.body.name).toBe('barbell bench press');
+    expect(firstRes.body.name).toBe('Press de banca con barra');
     expect(exerciseDbClient.getExerciseById).toHaveBeenCalledTimes(1);
 
     // 2) Caché vigente: NO vuelve a llamar a ExerciseDB

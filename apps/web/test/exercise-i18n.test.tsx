@@ -5,24 +5,12 @@ import {
   equipmentLabel,
   exerciseName,
   exerciseSteps,
-  hasSpanishText,
+  originalName,
   muscleLabel,
   stripStepPrefix,
 } from '@/lib/exercise-i18n';
 import { ExerciseDetail } from '@/components/routines/ExerciseDetail';
 import type { RoutineExercise } from '@/lib/routines';
-
-// IDs reales de ExerciseDB que usa el seed.
-const SEED_IDS = [
-  'EIeI8Vf',
-  'LEprlgG',
-  'qXTaZnJ',
-  'wQ2c4XD',
-  'znQUdHY',
-  'slDvUAU',
-  '3ZflifB',
-  'VBAWRPG',
-];
 
 describe('diccionarios', () => {
   it('traducen músculos, partes del cuerpo y equipamiento', () => {
@@ -38,38 +26,22 @@ describe('diccionarios', () => {
   });
 });
 
-describe('ejercicios conocidos', () => {
-  it('los 8 del seed tienen nombre y 6 pasos en español, sin prefijo Step', () => {
-    for (const id of SEED_IDS) {
-      expect(hasSpanishText(id)).toBe(true);
-      const steps = exerciseSteps({ externalId: id, instructions: ['Step:1 English'] });
-      expect(steps).toHaveLength(6);
-      for (const step of steps) {
-        expect(step).not.toMatch(/^step/i);
-        expect(step.length).toBeGreaterThan(10);
-      }
-      expect(exerciseName({ externalId: id, name: 'english name' })).not.toBe('english name');
-    }
+describe('nombre y pasos', () => {
+  it('muestra el nombre que manda la API y el original solo si está traducido', () => {
+    const translated = {
+      name: 'Sentadilla completa con barra',
+      originalName: 'barbell full squat',
+    };
+    expect(exerciseName(translated)).toBe('Sentadilla completa con barra');
+    expect(originalName(translated)).toBe('Barbell full squat');
+    expect(originalName({ name: 'weird move', originalName: null })).toBeNull();
   });
 
-  it('nombre en español para un ejercicio traducido', () => {
-    expect(exerciseName({ externalId: 'qXTaZnJ', name: 'barbell full squat' })).toBe(
-      'Sentadilla completa con barra',
-    );
-  });
-
-  it('un ejercicio desconocido conserva su nombre y pasos, sin el prefijo Step', () => {
-    expect(exerciseName({ externalId: 'zzzzzzz', name: 'weird move' })).toBe('weird move');
-    expect(exerciseName({ name: 'sin id' })).toBe('sin id');
-    expect(
-      exerciseSteps({
-        externalId: 'zzzzzzz',
-        instructions: ['Step:1 Do this.', 'Step:2 Do that.'],
-      }),
-    ).toEqual(['Do this.', 'Do that.']);
-  });
-
-  it('stripStepPrefix', () => {
+  it('quita el prefijo Step de los pasos', () => {
+    expect(exerciseSteps({ instructions: ['Step:1 Do this.', 'Do that.'] })).toEqual([
+      'Do this.',
+      'Do that.',
+    ]);
     expect(stripStepPrefix('Step:12 Subí.')).toBe('Subí.');
     expect(stripStepPrefix('Stepping forward')).toBe('Stepping forward');
   });
@@ -78,7 +50,7 @@ describe('ejercicios conocidos', () => {
 describe('ExerciseDetail', () => {
   afterEach(cleanup);
 
-  const item = (externalId: string): RoutineExercise => ({
+  const item: RoutineExercise = {
     id: 'r',
     order: 1,
     sets: 3,
@@ -87,32 +59,23 @@ describe('ExerciseDetail', () => {
     weightKg: null,
     notes: null,
     exercise: {
-      externalId,
-      name: 'cable lat pulldown full range of motion',
+      externalId: 'LEprlgG',
+      name: 'Jalón al pecho en polea (rango completo)',
+      originalName: 'cable lat pulldown full range of motion',
       gifUrl: null,
       targetMuscles: ['latissimus dorsi'],
       bodyParts: ['back'],
       equipments: ['cable'],
       secondaryMuscles: ['biceps', 'rear deltoids'],
-      instructions: ['Step:1 Take a seat.', 'Step:2 Pull.'],
+      instructions: ['Sentate en la máquina.', 'Tirá del agarre.'],
     },
-  });
+  };
 
-  it('muestra músculos, equipo y pasos en español para un ejercicio traducido', () => {
-    render(<ExerciseDetail item={item('LEprlgG')} />);
+  it('muestra el texto de la API y traduce las etiquetas', () => {
+    render(<ExerciseDetail item={item} />);
     expect(screen.getByText('Músculo principal: Dorsal ancho')).toBeTruthy();
     expect(screen.getByText('Secundarios: Bíceps · Deltoides posteriores')).toBeTruthy();
     expect(screen.getByText('Equipo: Polea')).toBeTruthy();
-    expect(
-      screen.getByText('Sentate en la máquina de jalón con las rodillas bajo las almohadillas.'),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Step:/)).toBeNull();
-  });
-
-  it('para un ejercicio sin traducción deja los pasos en inglés pero traduce las etiquetas', () => {
-    render(<ExerciseDetail item={item('zzzzzzz')} />);
-    expect(screen.getByText('Músculo principal: Dorsal ancho')).toBeTruthy();
-    expect(screen.getByText('Take a seat.')).toBeTruthy();
-    expect(screen.queryByText(/Step:/)).toBeNull();
+    expect(screen.getByText('Sentate en la máquina.')).toBeTruthy();
   });
 });
