@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, cn, Input, Select } from '@/components/ui';
 import { api } from '@/lib/api';
+import { AvailabilityEditor } from './AvailabilityEditor';
 import {
   createBody,
   formValues,
@@ -182,6 +183,10 @@ export function UserForm({
               className="rounded-[8px] border border-border bg-field px-3.5 py-2.5 text-sm text-text focus:border-accent focus:outline-none"
             />
           </label>
+          <AvailabilityEditor
+            value={values.availability}
+            onChange={(availability) => setValues((v) => ({ ...v, availability }))}
+          />
         </fieldset>
       )}
 

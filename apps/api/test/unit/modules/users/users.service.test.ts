@@ -52,6 +52,7 @@ function buildUser(overrides: Partial<UserWithProfiles> = {}): UserWithProfiles 
       perStudentRate: new Prisma.Decimal(500),
       specialty: 'Fuerza',
       bio: null,
+      availability: [],
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     },
@@ -164,6 +165,56 @@ describe('UserService', () => {
       expect(() =>
         UpdateUserDto.fromBody({ ...body, trainerProfile: { hourlyRate: -1 } }),
       ).toThrow();
+    });
+  });
+
+  describe('disponibilidad en sala', () => {
+    const slot = (dayOfWeek: number, startTime: string, endTime: string) => ({
+      dayOfWeek,
+      startTime,
+      endTime,
+    });
+    const body = (availability: unknown) => ({
+      email: 'laura@gym.com',
+      firstName: 'Laura',
+      lastName: 'Gómez',
+      trainerProfile: { availability },
+    });
+
+    it('guarda las franjas ordenadas y las audita', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(buildUser());
+      vi.mocked(userRepository.update).mockResolvedValue(buildUser());
+
+      const dto = UpdateUserDto.fromBody(
+        body([slot(2, '16:00', '21:00'), slot(1, '16:00', '21:00')]),
+      );
+      await userService.update(ADMIN_ID, USER_ID, dto);
+
+      const sorted = [slot(1, '16:00', '21:00'), slot(2, '16:00', '21:00')];
+      const [, , audit, profile] = vi.mocked(userRepository.update).mock.calls[0]!;
+      expect(profile).toEqual({ availability: sorted });
+      expect(audit.diff).toEqual({
+        before: { availability: [] },
+        after: { availability: sorted },
+      });
+    });
+
+    it('si no cambia, no escribe ni audita', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(buildUser());
+
+      await userService.update(ADMIN_ID, USER_ID, UpdateUserDto.fromBody(body([])));
+
+      expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no es una lista', 'lunes'],
+      ['día inválido', [slot(7, '16:00', '21:00')]],
+      ['fin anterior al inicio', [slot(1, '21:00', '16:00')]],
+      ['superpuestas', [slot(1, '16:00', '19:00'), slot(1, '18:00', '21:00')]],
+      ['contiguas', [slot(1, '16:00', '18:00'), slot(1, '18:00', '21:00')]],
+    ])('rechaza franjas: %s', (_nombre, availability) => {
+      expect(() => UpdateUserDto.fromBody(body(availability))).toThrow();
     });
   });
 

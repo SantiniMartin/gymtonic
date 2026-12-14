@@ -8,8 +8,10 @@ import {
   ChangeStatusDto,
   CreateUserDto,
   ListUsersQueryDto,
+  sortSlots,
   UpdateUserDto,
   UserResponseDto,
+  type AvailabilitySlot,
   type TrainerProfileInput,
   type UserWithProfiles,
 } from './users.dto.js';
@@ -22,15 +24,18 @@ const EDITABLE_FIELDS = ['email', 'firstName', 'lastName', 'phone'] as const;
 function diffTrainerProfile(user: UserWithProfiles, input: TrainerProfileInput) {
   const profile = user.trainerProfile;
   const current: Required<TrainerProfileInput> = {
+    availability: sortSlots(profile?.availability ?? []),
     hourlyRate: Number(profile?.hourlyRate ?? 0),
     perStudentRate: Number(profile?.perStudentRate ?? 0),
     specialty: profile?.specialty ?? null,
     bio: profile?.bio ?? null,
   };
-  const before: Record<string, string | number | null> = {};
-  const after: Record<string, string | number | null> = {};
+  type Value = string | number | null | AvailabilitySlot[];
+  const before: Record<string, Value> = {};
+  const after: Record<string, Value> = {};
   for (const [field, value] of Object.entries(input) as [keyof TrainerProfileInput, never][]) {
-    if (current[field] === value) continue;
+    // Las franjas son una lista: se comparan por contenido (ambas llegan ordenadas).
+    if (JSON.stringify(current[field]) === JSON.stringify(value)) continue;
     before[field] = current[field];
     after[field] = value;
   }

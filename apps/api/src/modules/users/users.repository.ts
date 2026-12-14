@@ -16,7 +16,7 @@ export type UserAudit = Omit<AuditEntry, 'entity' | 'entityId'>;
 export class UserRepository {
   private readonly include = {
     memberProfile: true,
-    trainerProfile: true,
+    trainerProfile: { include: { availability: true } },
     _count: { select: { students: true } },
   } satisfies Prisma.UserInclude;
 
@@ -103,13 +103,20 @@ export class UserRepository {
     audit: UserAudit,
     trainerProfile?: TrainerProfileInput,
   ): Promise<UserWithProfiles> {
+    const { availability, ...fields } = trainerProfile ?? {};
+    // La disponibilidad se reemplaza completa.
+    const slots = availability && {
+      create: { ...fields, availability: { create: availability } },
+      update: { ...fields, availability: { deleteMany: {}, create: availability } },
+    };
+
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id },
         data: {
           ...data,
           trainerProfile: trainerProfile
-            ? { upsert: { create: trainerProfile, update: trainerProfile } }
+            ? { upsert: slots ?? { create: fields, update: fields } }
             : undefined,
         },
         include: this.include,

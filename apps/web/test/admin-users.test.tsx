@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminUsersPage from '@/app/admin/users/page';
 import { api, type ApiOptions } from '@/lib/api';
-import type { AdminUser } from '@/lib/users';
+import { addAvailability, type AdminUser } from '@/lib/users';
 
 vi.mock('@/lib/api', () => ({
   api: vi.fn(),
@@ -36,6 +36,7 @@ const trainer = (id: string, name: string, students: number) =>
       hourlyRate: 5500,
       perStudentRate: 100,
       studentsCount: students,
+      availability: [],
     },
   });
 
@@ -72,7 +73,53 @@ const row = async (name: string) =>
   });
 const dialog = () => within(screen.getByRole('dialog'));
 
+describe('disponibilidad en sala', () => {
+  const monday = { dayOfWeek: 1, startTime: '16:00', endTime: '21:00' };
+
+  it('suma la franja en cada día elegido, ordenada', () => {
+    expect(addAvailability([monday], [3, 2], '09:00', '13:00')).toEqual({
+      slots: [
+        monday,
+        { dayOfWeek: 2, startTime: '09:00', endTime: '13:00' },
+        { dayOfWeek: 3, startTime: '09:00', endTime: '13:00' },
+      ],
+    });
+  });
+
+  it.each([
+    ['sin días', [], '09:00', '13:00'],
+    ['sin horas', [1], '', ''],
+    ['con el fin antes del inicio', [1], '13:00', '09:00'],
+    ['superpuesta', [1], '20:00', '22:00'],
+    ['contigua', [1], '21:00', '22:00'],
+  ] as const)('rechaza una franja %s', (_nombre, days, from, to) => {
+    expect(addAvailability([monday], days, from, to)).toHaveProperty('error');
+  });
+});
+
 describe('AdminUsersPage', () => {
+  it('carga la disponibilidad de un entrenador y la envía al guardar', async () => {
+    render(<AdminUsersPage />);
+    fireEvent.click(await row('Laura Test'));
+    const form = panel();
+
+    fireEvent.click(await form.findByRole('button', { name: 'Lunes' }));
+    fireEvent.click(form.getByRole('button', { name: 'Martes' }));
+    fireEvent.change(form.getByLabelText('Desde'), { target: { value: '16:00' } });
+    fireEvent.change(form.getByLabelText('Hasta'), { target: { value: '21:00' } });
+    fireEvent.click(form.getByRole('button', { name: '+ Agregar franja' }));
+    fireEvent.click(form.getByRole('button', { name: 'Quitar Martes 16:00–21:00' }));
+    fireEvent.click(form.getByRole('button', { name: 'Guardar perfil de entrenador' }));
+
+    await vi.waitFor(() => expect(calls('PUT')).toHaveLength(1));
+    const [, options] = calls('PUT')[0]!;
+    expect((options as ApiOptions).json).toMatchObject({
+      trainerProfile: {
+        availability: [{ dayOfWeek: 1, startTime: '16:00', endTime: '21:00' }],
+      },
+    });
+  });
+
   it('lista los usuarios con el detalle según el rol', async () => {
     render(<AdminUsersPage />);
 

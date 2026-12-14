@@ -3,6 +3,7 @@ import { AUTH_CONFIG } from '../../config/auth.js';
 import { HttpError } from '../../lib/http-error.js';
 import { PaginationDto } from '../../lib/pagination.js';
 import { isEmail, isNonEmptyString, isOneOf, isUuid } from '../../lib/validators.js';
+import { collectScheduleErrors } from '../schedules/schedules.dto.js';
 
 const ROLES = Object.values(Role);
 const STATUSES = Object.values(UserStatus);
@@ -12,6 +13,7 @@ const SPECIALTY_MAX_LENGTH = 100;
 const BIO_MAX_LENGTH = 1000;
 /** Tope de las columnas Decimal(12, 2). */
 const RATE_MAX = 9_999_999_999.99;
+const MAX_SLOTS = 28;
 
 // ───────────────────────── Validaciones compartidas ─────────────────────────
 
@@ -62,6 +64,50 @@ export interface TrainerProfileInput {
   perStudentRate?: number;
   specialty?: string | null;
   bio?: string | null;
+  /** Disponibilidad en sala. Si viene, reemplaza a la anterior; `[]` la borra. */
+  availability?: AvailabilitySlot[];
+}
+
+// Es un `type` y no una `interface` para que se pueda guardar como JSON en la auditoría.
+export type AvailabilitySlot = {
+  /** 0 = domingo ... 6 = sábado */
+  dayOfWeek: number;
+  /** HH:mm */
+  startTime: string;
+  endTime: string;
+};
+
+export const sortSlots = (slots: readonly AvailabilitySlot[]): AvailabilitySlot[] =>
+  slots
+    .map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }))
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
+
+/**
+ * Valida las franjas. Las del mismo día no pueden superponerse ni tocarse: la compatibilidad
+ * exige que UNA franja cubra el horario del alumno, así que dos contiguas van como una sola.
+ */
+function parseAvailability(raw: unknown, errors: string[]): AvailabilitySlot[] | undefined {
+  const field = 'trainerProfile.availability';
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length > MAX_SLOTS) {
+    errors.push(`${field}: debe ser una lista de hasta ${MAX_SLOTS} franjas`);
+    return undefined;
+  }
+  const slotErrors = raw.flatMap((slot, i) => collectScheduleErrors(slot, `${field}[${i}].`));
+  if (slotErrors.length > 0) {
+    errors.push(...slotErrors);
+    return undefined;
+  }
+  const slots = sortSlots(raw as AvailabilitySlot[]);
+  const joined = slots.some((slot, i) => {
+    const previous = slots[i - 1];
+    return previous?.dayOfWeek === slot.dayOfWeek && slot.startTime <= previous.endTime;
+  });
+  if (joined) {
+    errors.push(`${field}: hay franjas del mismo día superpuestas o contiguas; unilas en una sola`);
+    return undefined;
+  }
+  return slots;
 }
 
 function parseTrainerProfile(raw: unknown, errors: string[]): TrainerProfileInput | undefined {
@@ -95,6 +141,9 @@ function parseTrainerProfile(raw: unknown, errors: string[]): TrainerProfileInpu
       profile[field] = value?.trim() || null;
     }
   }
+
+  const availability = parseAvailability(body.availability, errors);
+  if (availability) profile.availability = availability;
 
   return profile;
 }
@@ -273,7 +322,7 @@ export class DeleteUserQueryDto {
 export type UserWithProfiles = Prisma.UserGetPayload<{
   include: {
     memberProfile: true;
-    trainerProfile: true;
+    trainerProfile: { include: { availability: true } };
     _count: { select: { students: true } };
   };
 }>;
@@ -291,6 +340,7 @@ export interface TrainerProfileResponseDto {
   hourlyRate: number;
   perStudentRate: number;
   studentsCount: number;
+  availability: AvailabilitySlot[];
 }
 
 /**
@@ -339,6 +389,7 @@ export class UserResponseDto {
         hourlyRate: trainer.hourlyRate.toNumber(),
         perStudentRate: trainer.perStudentRate.toNumber(),
         studentsCount: user._count.students,
+        availability: sortSlots(trainer.availability),
       },
       user.createdAt.toISOString(),
       user.updatedAt.toISOString(),

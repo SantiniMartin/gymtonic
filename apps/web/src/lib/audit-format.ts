@@ -1,5 +1,6 @@
 /** Traduce los registros de auditoría del API a textos de negocio, sin mostrar JSON. */
 import { money } from './front-desk';
+import { summarizeAvailability, type TimeSlot } from './schedule';
 import { periodName, span } from './shifts';
 
 export interface AuditLog {
@@ -63,6 +64,7 @@ const FIELDS: Record<string, string> = {
   invoiceStatus: 'Estado de la cuota',
   specialty: 'Especialidad',
   bio: 'Presentación',
+  availability: 'Disponibilidad en sala',
   hourlyRate: 'Valor hora',
   perStudentRate: 'Bono por alumno',
   amount: 'Importe',
@@ -133,6 +135,9 @@ export function dateTime(iso: string): string {
 
 export function formatValue(key: string, value: unknown, nameOf: NameOf): string {
   if (value === null || value === undefined || value === '') return '—';
+  if (key === 'availability' && Array.isArray(value)) {
+    return summarizeAvailability(value as TimeSlot[]) || 'Sin horarios';
+  }
   if (typeof value === 'number') {
     if (MONEY.has(key)) return money(value);
     if (key === 'durationMinutes') return span(value);
