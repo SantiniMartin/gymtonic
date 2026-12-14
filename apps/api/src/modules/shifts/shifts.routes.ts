@@ -18,4 +18,5 @@ export const adminShiftsRouter = Router();
 adminShiftsRouter.use(requireAuth, requireRole('ADMIN'));
 
 adminShiftsRouter.get('/', shiftController.listForAdmin);
+adminShiftsRouter.post('/', shiftController.createManual);
 adminShiftsRouter.put('/:id', shiftController.correct);

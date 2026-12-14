@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   AdminListShiftsQueryDto,
+  CreateShiftDto,
   ListShiftsQueryDto,
   ShiftIdParamsDto,
   UpdateShiftDto,
@@ -28,6 +29,12 @@ export class ShiftController {
     const { trainerId, range } = AdminListShiftsQueryDto.fromQuery(req.query);
     const shifts = await shiftService.list(trainerId, range);
     res.json(shifts);
+  };
+
+  createManual = async (req: Request, res: Response) => {
+    const dto = CreateShiftDto.fromBody(req.body);
+    const shift = await shiftService.createManual(req.user!.id, dto);
+    res.status(201).json(shift);
   };
 
   correct = async (req: Request, res: Response) => {

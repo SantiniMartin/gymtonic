@@ -40,7 +40,8 @@ export interface ShiftForm {
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
-const dateField = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const dateField = (d: Date) =>
+  `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const timeField = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
 export function shiftForm(shift: Shift): ShiftForm {
@@ -58,18 +59,31 @@ const at = (date: string, time: string, plusDays = 0): Date => {
   return d;
 };
 
+/** Ingreso y egreso del formulario. Una salida anterior al ingreso es del día siguiente. */
+export function formTimes(form: ShiftForm) {
+  if (!form.date || !form.checkIn) return null;
+  const checkIn = at(form.date, form.checkIn);
+  const overnight = form.checkOut !== '' && form.checkOut < form.checkIn;
+  const checkOut = form.checkOut ? at(form.date, form.checkOut, overnight ? 1 : 0) : null;
+  return {
+    checkIn,
+    checkOut,
+    overnight,
+    minutes: checkOut ? Math.round((+checkOut - +checkIn) / 60000) : null,
+  };
+}
+
 const sameMinute = (a: Date, b: string) =>
   Math.floor(+a / 60000) === Math.floor(+new Date(b) / 60000);
 
 /**
  * Lo que cambia respecto del turno original. Los campos sin tocar no se envían, para no
- * perder los segundos del fichaje. Una salida anterior al ingreso es del día siguiente.
+ * perder los segundos del fichaje.
  */
 export function shiftCorrection(shift: Shift, form: ShiftForm) {
-  if (!form.date || !form.checkIn) return null;
-  const checkIn = at(form.date, form.checkIn);
-  const overnight = form.checkOut !== '' && form.checkOut < form.checkIn;
-  const checkOut = form.checkOut ? at(form.date, form.checkOut, overnight ? 1 : 0) : null;
+  const times = formTimes(form);
+  if (!times) return null;
+  const { checkIn, checkOut, overnight, minutes } = times;
 
   const changes: { checkIn?: string; checkOut?: string } = {};
   if (!sameMinute(checkIn, shift.checkIn)) changes.checkIn = checkIn.toISOString();
@@ -77,9 +91,5 @@ export function shiftCorrection(shift: Shift, form: ShiftForm) {
     changes.checkOut = checkOut.toISOString();
   }
 
-  return {
-    changes,
-    overnight,
-    minutes: checkOut ? Math.round((+checkOut - +checkIn) / 60000) : null,
-  };
+  return { changes, overnight, minutes };
 }
