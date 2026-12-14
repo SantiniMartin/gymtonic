@@ -1,5 +1,6 @@
 /** Gestión de usuarios (panel del admin): tipos, consulta y armado de los cuerpos del API. */
 import { ApiError, describeApiError, type Role } from './api';
+import { dayName, sortSlots, toMinutes, WEEK_DAYS, type TimeSlot } from './schedule';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE';
 
@@ -19,6 +20,7 @@ export interface AdminUser {
     hourlyRate: number;
     perStudentRate: number;
     studentsCount: number;
+    availability: TimeSlot[];
   } | null;
 }
 
@@ -62,6 +64,7 @@ export interface UserFormValues {
   perStudentRate: string;
   specialty: string;
   bio: string;
+  availability: TimeSlot[];
 }
 
 export function formValues(user: AdminUser | null): UserFormValues {
@@ -77,6 +80,7 @@ export function formValues(user: AdminUser | null): UserFormValues {
     perStudentRate: trainer ? String(trainer.perStudentRate) : '',
     specialty: trainer?.specialty ?? '',
     bio: trainer?.bio ?? '',
+    availability: trainer?.availability ?? [],
   };
 }
 
@@ -102,9 +106,41 @@ export const updateBody = (v: UserFormValues, user: AdminUser) => ({
       perStudentRate: Number(v.perStudentRate || 0),
       specialty: v.specialty.trim() || null,
       bio: v.bio.trim() || null,
+      availability: v.availability,
     },
   }),
 });
+
+/**
+ * Suma a la disponibilidad la misma franja en cada día elegido. Devuelve la lista nueva, o el
+ * motivo por el que no se puede: dos franjas del mismo día no pueden superponerse ni tocarse.
+ */
+export function addAvailability(
+  current: readonly TimeSlot[],
+  days: readonly number[],
+  startTime: string,
+  endTime: string,
+): { slots: TimeSlot[] } | { error: string } {
+  if (days.length === 0) return { error: 'Elegí al menos un día.' };
+  if (!startTime || !endTime) return { error: 'Completá la hora de inicio y de fin.' };
+  if (toMinutes(startTime) >= toMinutes(endTime)) {
+    return { error: 'La hora de fin tiene que ser posterior a la de inicio.' };
+  }
+  const clash = current.find(
+    (s) => days.includes(s.dayOfWeek) && startTime <= s.endTime && endTime >= s.startTime,
+  );
+  if (clash) {
+    return {
+      error: `Se superpone o se pega con la franja del ${dayName(clash.dayOfWeek).toLowerCase()} de ${clash.startTime} a ${clash.endTime}: quitala y cargá una sola.`,
+    };
+  }
+  const added = WEEK_DAYS.filter((d) => days.includes(d.value)).map((d) => ({
+    dayOfWeek: d.value,
+    startTime,
+    endTime,
+  }));
+  return { slots: sortSlots([...current, ...added]) };
+}
 
 /** El mensaje del API más el detalle de cada campo inválido, si lo hay. */
 export function userErrorMessage(err: unknown, fallback: string): string {

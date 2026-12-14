@@ -369,6 +369,9 @@ paths:
       description: |
         Reemplaza email, nombre, apellido y teléfono. El rol y el estado se cambian con sus
         propios endpoints. Si no cambia ningún dato, no se modifica nada. Solo administradores.
+        En `trainerProfile` (solo entrenadores) se cambian únicamente los campos enviados;
+        `availability` reemplaza toda la disponibilidad y no admite franjas del mismo día
+        superpuestas o contiguas.
       parameters:
         - $ref: '#/components/parameters/UserId'
       requestBody:
@@ -392,6 +395,28 @@ paths:
                   type: string
                   maxLength: 30
                   nullable: true
+                trainerProfile:
+                  type: object
+                  properties:
+                    hourlyRate:
+                      type: number
+                      minimum: 0
+                    perStudentRate:
+                      type: number
+                      minimum: 0
+                    specialty:
+                      type: string
+                      maxLength: 100
+                      nullable: true
+                    bio:
+                      type: string
+                      maxLength: 1000
+                      nullable: true
+                    availability:
+                      type: array
+                      maxItems: 28
+                      items:
+                        $ref: '#/components/schemas/AvailabilitySlot'
       responses:
         '200':
           description: Usuario actualizado.
@@ -580,6 +605,26 @@ components:
         studentsCount:
           type: integer
           description: Cantidad de alumnos a cargo.
+        availability:
+          type: array
+          description: Disponibilidad en sala, ordenada por día y hora.
+          items:
+            $ref: '#/components/schemas/AvailabilitySlot'
+    AvailabilitySlot:
+      type: object
+      required: [dayOfWeek, startTime, endTime]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 = domingo ... 6 = sábado.
+        startTime:
+          type: string
+          example: '16:00'
+        endTime:
+          type: string
+          example: '21:00'
     User:
       type: object
       description: Solo trae el perfil que corresponde al rol actual; nunca incluye la contraseña.
