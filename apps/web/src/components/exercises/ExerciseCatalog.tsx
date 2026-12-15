@@ -198,7 +198,7 @@ export function ExerciseCatalog() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Buscar ejercicio"
-            placeholder="Buscar en inglés (ej. squat)…"
+            placeholder="Buscar en español o inglés (ej. sentadilla)…"
             className="w-full min-w-0 bg-transparent text-[13px] text-text placeholder:text-text-muted focus:outline-none"
           />
         </div>
@@ -246,7 +246,7 @@ export function ExerciseCatalog() {
           <p className="font-display text-lg font-medium text-text">No encontramos ejercicios</p>
           <p className="mt-1 text-sm text-text-muted">
             {hasFilters(query)
-              ? 'Probá con otro nombre en inglés o quitá algún filtro.'
+              ? 'Probá con otro nombre o quitá algún filtro.'
               : 'El catálogo todavía no tiene ejercicios cargados.'}
           </p>
           {hasFilters(query) && (

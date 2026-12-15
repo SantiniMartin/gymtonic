@@ -267,7 +267,7 @@ export default function UiKitPage() {
               </p>
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button variant="primary">Iniciar sesión</Button>
-                <Button variant="secondary">Ver GIF</Button>
+                <Button variant="secondary">Ver ejercicio</Button>
                 <Button variant="outline">Exportar .xlsx</Button>
                 <Button variant="ghost">Cancelar</Button>
                 <Button variant="danger">Eliminar</Button>
