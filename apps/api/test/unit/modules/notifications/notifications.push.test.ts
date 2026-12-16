@@ -163,7 +163,7 @@ describe('NotificationService - canal PUSH', () => {
       { endpoint: subs[0]!.endpoint, keys: subs[0]!.keys },
       expect.objectContaining({
         type: 'DEBT_ONE',
-        url: '/billing',
+        url: '/member/invoices',
       }),
     );
     expect(repo.recordChannelDelivery).toHaveBeenCalledWith(
@@ -174,5 +174,45 @@ describe('NotificationService - canal PUSH', () => {
         dedupeKey: 'DEBT_ONE:2026-12',
       }),
     );
+  });
+
+  it('announce guarda el aviso en la bandeja aunque el usuario no tenga dispositivos', async () => {
+    repo.createMany.mockResolvedValue(1);
+    pushRepo.findByUserId.mockResolvedValue([]);
+
+    await service.announce({
+      userId: USER_ID,
+      type: NotificationType.PAYMENT_CONFIRMED,
+      title: 'Pago confirmado',
+      body: 'Se confirmó tu pago.',
+      dedupeKey: 'PAYMENT_CONFIRMED:inv-1',
+      url: '/member/invoices',
+    });
+
+    expect(repo.createMany).toHaveBeenCalledWith([
+      {
+        userId: USER_ID,
+        type: NotificationType.PAYMENT_CONFIRMED,
+        channel: NotificationChannel.IN_APP,
+        title: 'Pago confirmado',
+        body: 'Se confirmó tu pago.',
+        dedupeKey: 'PAYMENT_CONFIRMED:inv-1',
+      },
+    ]);
+  });
+
+  it('announce envía el push aunque falle la bandeja', async () => {
+    repo.createMany.mockRejectedValue(new Error('sin base'));
+    pushRepo.findByUserId.mockResolvedValue(subs.slice(0, 1));
+    sender.mockResolvedValue('sent');
+
+    await service.announce({
+      userId: USER_ID,
+      type: NotificationType.PAYROLL_PAID,
+      title: 'Nómina pagada',
+      body: 'Se registró el pago.',
+    });
+
+    expect(sender).toHaveBeenCalledTimes(1);
   });
 });

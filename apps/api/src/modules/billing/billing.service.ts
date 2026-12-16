@@ -224,13 +224,13 @@ export class BillingService {
     });
 
     for (const payment of payments) {
-      await notificationService.sendPush({
+      await notificationService.announce({
         userId: payment.invoice.memberId,
         type: NotificationType.PAYMENT_CONFIRMED,
         title: 'Pago confirmado',
         body: `Se registró el pago de tu cuota ${payment.invoice.period} por $${payment.amount.toNumber()}.`,
         dedupeKey: `PAYMENT_CONFIRMED:${payment.invoiceId}`,
-        url: '/billing',
+        url: '/member/invoices',
       });
     }
 
@@ -445,13 +445,13 @@ export class BillingService {
           });
 
     if (targetStatus === PaymentStatus.APPROVED) {
-      await notificationService.sendPush({
+      await notificationService.announce({
         userId: updated.invoice.memberId,
         type: NotificationType.PAYMENT_CONFIRMED,
         title: 'Pago confirmado',
         body: `Se confirmó el pago de tu cuota ${updated.invoice.period} por $${updated.amount.toNumber()}.`,
         dedupeKey: `PAYMENT_CONFIRMED:${updated.invoiceId}`,
-        url: '/billing',
+        url: '/member/invoices',
       });
     }
 

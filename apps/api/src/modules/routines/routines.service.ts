@@ -240,13 +240,13 @@ export class RoutineService {
     });
 
     if (routine.active) {
-      await notificationService.sendPush({
+      await notificationService.announce({
         userId: routine.memberId,
         type: NotificationType.ROUTINE_ASSIGNED,
         title: 'Nueva rutina asignada',
         body: `Tu entrenador te asignó la rutina "${routine.name}".`,
         dedupeKey: `ROUTINE_ASSIGNED:${routine.id}`,
-        url: `/routines/${routine.id}`,
+        url: '/member/routines',
       });
     }
 
