@@ -114,7 +114,7 @@ export class PayrollService {
 
     const updated = await payrollRepository.markPaid({ payroll, actorId, paidAt: now });
 
-    await notificationService.sendPush({
+    await notificationService.announce({
       userId: updated.trainerId,
       type: NotificationType.PAYROLL_PAID,
       title: 'Nómina pagada',

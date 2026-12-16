@@ -198,6 +198,29 @@ export class NotificationService {
   }
 
   /**
+   * Aviso puntual (pago, nómina, rutina): queda en la bandeja de la app y además sale por push.
+   * Si algo falla no interrumpe la operación que lo originó.
+   */
+  async announce(input: SendPushNotificationInput): Promise<void> {
+    const { userId, type, title, body, dedupeKey } = input;
+    try {
+      await this.repo.createMany([
+        {
+          userId,
+          type,
+          channel: NotificationChannel.IN_APP,
+          title,
+          body,
+          ...(dedupeKey ? { dedupeKey } : {}),
+        },
+      ]);
+    } catch (err) {
+      logger.warn({ err, userId, type }, 'Error al guardar el aviso en la bandeja');
+    }
+    await this.sendPush(input);
+  }
+
+  /**
    * Envía una notificación por el canal `PUSH` a todas las suscripciones del usuario:
    * - Si Web Push no está configurado o ya se envió con ese `dedupeKey`, no hace nada.
    * - Si un endpoint devuelve `404` o `410`, elimina la suscripción de `PushSubscription`.
@@ -309,7 +332,7 @@ export class NotificationService {
         title: item.title,
         body: item.body,
         dedupeKey: item.dedupeKey,
-        url: '/billing',
+        url: '/member/invoices',
       });
     }
 
